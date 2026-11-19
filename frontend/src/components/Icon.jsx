@@ -48,6 +48,29 @@ const ICON_PATHS = {
   warn: '<path d="M8 2 14.5 13.5h-13Z"/><path d="M8 6.5v3.2M8 11.6v.2"/>',
   sparkles:
     '<path fill="currentColor" stroke="none" d="M11 2 11.8 4.2 14 5 11.8 5.8 11 8 10.2 5.8 8 5 10.2 4.2ZM4.5 9 5 10.5 6.5 11 5 11.5 4.5 13 4 11.5 2.5 11 4 10.5ZM13.5 9.5 13.9 10.6 15 11 13.9 11.4 13.5 12.5 13.1 11.4 12 11 13.1 10.6Z"/>',
+  page: '<path d="M5 2.5h6l3 3v9.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-12a.5.5 0 0 1 .5-.5Z"/><path d="M11 2.5V6h3.5"/><path d="M6.5 9h4M6.5 11.5h2.5"/>',
+  linkPage:
+    '<path d="M5 2.5h6l3 3v9.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-12a.5.5 0 0 1 .5-.5Z"/><path d="M11 2.5V6h3.5"/><path d="m6.5 12 3.5-3.5M7.5 8.5H10V11"/>',
+  chevronDown: '<path d="m4 6 4 4 4-4"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
+  undo: '<path d="M6 9.5 2.5 6 6 2.5"/><path d="M2.5 6h7a4 4 0 0 1 0 8h-2"/>',
+  text: '<path d="M3.5 4h9M8 4v9"/>',
+  bold: '<path d="M4.5 3h4.2a2.5 2.5 0 0 1 0 5H4.5zM4.5 8h5a2.5 2.5 0 0 1 0 5h-5z"/>',
+  italic: '<path d="M9.5 3H13M3 13h3.5M10.5 3 6 13"/>',
+  strike:
+    '<path d="M2.5 8h11"/><path d="M11 5c-.4-1.3-1.6-2-3.1-2C6 3 4.9 4 4.9 5.3c0 .8.4 1.4 1.2 1.9M5 11c.4 1.3 1.7 2 3.2 2 1.9 0 3.1-1 3.1-2.4 0-.4-.1-.8-.3-1.1"/>',
+  flow: '<rect x="2" y="2" width="5" height="4" rx="1"/><rect x="9" y="10" width="5" height="4" rx="1"/><path d="M4.5 6v3.5A1.5 1.5 0 0 0 6 11h3"/>',
+  sequence:
+    '<path d="M4 2v12M12 2v12"/><path d="M4 6h6.5M9 4.5 10.5 6 9 7.5"/><path d="M12 10.5H5.5M7 9l-1.5 1.5L7 12"/>',
+  mindmap:
+    '<circle cx="8" cy="8" r="1.8"/><circle cx="3" cy="4" r="1.1"/><circle cx="13" cy="4" r="1.1"/><circle cx="3" cy="12" r="1.1"/><circle cx="13" cy="12" r="1.1"/><path d="M6.6 6.9 3.9 4.7M9.4 6.9l2.7-2.2M6.6 9.1l-2.7 2.2M9.4 9.1l2.7 2.2"/>',
+  gantt: '<path d="M2.5 2.5v11h11"/><path d="M5 5.5h4.5M7 8.5h5M5 11.5h3.5"/>',
+  rowAbove: '<rect x="2.5" y="8" width="11" height="5.5" rx="1"/><path d="M8 2v4.5M5.75 4.25h4.5"/>',
+  rowBelow: '<rect x="2.5" y="2.5" width="11" height="5.5" rx="1"/><path d="M8 9.5V14M5.75 11.75h4.5"/>',
+  colLeft: '<rect x="8" y="2.5" width="5.5" height="11" rx="1"/><path d="M2 8h4.5M4.25 5.75v4.5"/>',
+  colRight: '<rect x="2.5" y="2.5" width="5.5" height="11" rx="1"/><path d="M9.5 8H14M11.75 5.75v4.5"/>',
+  rowDelete: '<rect x="2.5" y="4.5" width="11" height="7" rx="1"/><path d="m6.5 6.5 3 3M9.5 6.5l-3 3"/>',
+  colDelete: '<rect x="4.5" y="2.5" width="7" height="11" rx="1"/><path d="m6.5 6.5 3 3M9.5 6.5l-3 3"/>',
 };
 
 export function Icon({ name, size = 16, stroke = 1.6, className = '', style }) {
