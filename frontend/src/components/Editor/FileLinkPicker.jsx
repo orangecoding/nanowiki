@@ -15,7 +15,7 @@ import { titleFromPath } from '../../utils/fileLinks.js';
  *   editor  the TipTap editor instance
  *   onClose called when the picker should close
  */
-export function FileLinkPicker({ editor, onClose }) {
+export function FileLinkPicker({ editor, onClose, style }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const inputRef = useRef(null);
@@ -111,17 +111,18 @@ export function FileLinkPicker({ editor, onClose }) {
   };
 
   return (
-    <div ref={containerRef} className="border-b border-wiki-border bg-elevated px-2 py-2 flex flex-col gap-1">
+    <div ref={containerRef} className="linkpicker floating" style={style} role="dialog" aria-label="Link to page">
       <input
         ref={inputRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={handleInputKeyDown}
-        placeholder="Search files…"
-        className="bg-surface border border-wiki-border-bright rounded px-2 py-1 text-sm text-wiki-text outline-none w-full font-mono"
+        placeholder="Search pages…"
+        aria-label="Search pages"
+        className="linkpicker__input"
       />
       {results.length > 0 && (
-        <ul className="max-h-48 overflow-y-auto">
+        <ul className="linkpicker__list">
           {results.map((r, i) => (
             <li key={r.path}>
               <button
@@ -134,7 +135,7 @@ export function FileLinkPicker({ editor, onClose }) {
                   insertLink(r.path);
                 }}
                 onKeyDown={(e) => handleButtonKeyDown(e, i)}
-                className="w-full text-left px-2 py-1 text-sm rounded hover:bg-surface text-wiki-muted hover:text-wiki-text transition-colors font-mono truncate focus:outline-none focus:bg-accent/10 focus:text-accent focus:ring-1 focus:ring-accent/50"
+                className="linkpicker__item"
               >
                 {r.path}
               </button>
@@ -142,7 +143,7 @@ export function FileLinkPicker({ editor, onClose }) {
           ))}
         </ul>
       )}
-      {query.trim() && results.length === 0 && <p className="text-xs text-wiki-faint px-2 py-1">No results</p>}
+      {query.trim() && results.length === 0 && <p className="linkpicker__empty">No results</p>}
     </div>
   );
 }

@@ -4,11 +4,11 @@
  */
 
 const ACCENT_COLORS = [
-  { key: 'coral', color: '#e04a38' },
-  { key: 'blue', color: '#3b82f6' },
-  { key: 'green', color: '#10b981' },
-  { key: 'amber', color: '#f59e0b' },
-  { key: 'violet', color: '#8b5cf6' },
+  { key: 'coral', color: '#c13827' },
+  { key: 'blue', color: '#1f6fc5' },
+  { key: 'green', color: '#0f7a55' },
+  { key: 'amber', color: '#b45309' },
+  { key: 'violet', color: '#6d3fd1' },
 ];
 
 export function AppearanceSettings({ settings, setSettings }) {
@@ -27,6 +27,8 @@ export function AppearanceSettings({ settings, setSettings }) {
               style={{ background: color, color }}
               onClick={() => set('accent', key)}
               title={key}
+              aria-label={`${key} accent`}
+              aria-pressed={settings.accent === key}
             />
           ))}
         </div>

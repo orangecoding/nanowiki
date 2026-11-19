@@ -3,72 +3,63 @@
  * Licensed under Apache-2.0 with Commons Clause and Attribution/Naming Clause
  */
 
-import { useEditor as useTiptap, EditorContent } from '@tiptap/react';
+import { useEditor as useTiptap, EditorContent, ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from 'tiptap-markdown';
 import Link from '@tiptap/extension-link';
 import Strike from '@tiptap/extension-strike';
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { createLowlight, common } from 'lowlight';
-import { useState, useEffect, useCallback, useRef, startTransition } from 'react';
-import { Toolbar } from './Toolbar.jsx';
+import { useState, useEffect, useCallback, useRef, useMemo, startTransition } from 'react';
 import { RawEditor } from './RawEditor.jsx';
 import { ResizableImage } from './ResizableImage.js';
+import { CodeBlockView } from './CodeBlockView.jsx';
+import { BubbleToolbar } from './BubbleToolbar.jsx';
+import { SlashMenu } from './SlashMenu.jsx';
+import { TableControls } from './TableControls.jsx';
+import { FileLinkPicker } from './FileLinkPicker.jsx';
+import { AiRewritePopover, AiReviewBar } from './AiRewrite.jsx';
+import { useAiRewrite } from './useAiRewrite.js';
+import { SlashCommands, slashGroups } from './blocks.js';
 import { Icon } from '../Icon.jsx';
+import { SavePill } from '../SavePill.jsx';
+import { MetaRail } from '../MetaRail.jsx';
+import { Toast } from '../Toast.jsx';
 import { titleFromPath } from '../../utils/fileLinks.js';
 
 const lowlight = createLowlight(common);
 
-function SavePill({ dirty, savedState }) {
-  const state =
-    dirty && savedState === 'idle'
-      ? 'dirty'
-      : savedState === 'saving'
-        ? 'saving'
-        : savedState === 'saved'
-          ? 'saved'
-          : null;
-
-  if (!state) return null;
-  if (state === 'saving')
-    return (
-      <span className="savepill savepill--saving">
-        <span className="savepill__dot" />
-        Saving…
-      </span>
-    );
-  if (state === 'dirty')
-    return (
-      <span className="savepill savepill--dirty">
-        <span className="savepill__dot" />
-        Unsaved changes
-      </span>
-    );
-  return (
-    <span className="savepill savepill--saved">
-      <span className="savepill__dot" />
-      <Icon name="check" size={12} />
-      Saved
-    </span>
-  );
-}
+const CodeBlock = CodeBlockLowlight.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(CodeBlockView);
+  },
+});
 
 function Breadcrumb({ path }) {
   const segments = path.split('/');
+  const last = segments.length - 1;
   return (
-    <div className="crumbs">
+    <nav className="crumbs" aria-label="Breadcrumb">
       {segments.map((seg, i) => (
-        <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span key={i} className="crumbs__part">
           {i > 0 && (
-            <span className="crumbs__sep">
-              <Icon name="chevron" size={11} />
+            <span className="crumbs__sep" aria-hidden="true">
+              /
             </span>
           )}
-          <span className="crumbs__item">{i === segments.length - 1 ? seg.replace(/\.md$/, '') : seg}</span>
+          {i === last ? (
+            <span className="crumbs__item crumbs__item--current">
+              <Icon name="page" size={15} />
+              {seg.replace(/\.md$/, '')}
+            </span>
+          ) : (
+            <span className="crumbs__item">{seg}</span>
+          )}
         </span>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -113,6 +104,8 @@ function HistoryPanel({ onClose }) {
   );
 }
 
+const EMPTY_TREE = [];
+
 export function Editor({
   filePath,
   content,
@@ -122,6 +115,7 @@ export function Editor({
   dirty,
   onNavigate,
   canvasRef: canvasRefProp,
+  onShowSidebar,
 }) {
   const [rawMode, setRawMode] = useState(false);
   const [rawValue, setRawValue] = useState(content);
@@ -129,6 +123,7 @@ export function Editor({
   const [imgSrc, setImgSrc] = useState('');
   const [imageMenuVisible, setImageMenuVisible] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [picker, setPicker] = useState(null);
   const internalCanvasRef = useRef(null);
   const canvasRef = canvasRefProp || internalCanvasRef;
 
@@ -155,11 +150,16 @@ export function Editor({
         },
       }),
       ResizableImage,
-      Table.configure({ resizable: false }),
+      Table.configure({ resizable: false, renderWrapper: true }),
       TableRow,
       TableHeader,
       TableCell,
-      CodeBlockLowlight.configure({ lowlight }),
+      CodeBlock.configure({ lowlight }),
+      Placeholder.configure({
+        placeholder: ({ node }) =>
+          node.type.name === 'heading' ? 'Heading' : 'Type / for blocks, or just start writing',
+      }),
+      SlashCommands,
     ],
     content,
     onUpdate: ({ editor }) => {
@@ -177,7 +177,7 @@ export function Editor({
       });
     },
     editorProps: {
-      attributes: { class: 'md focus:outline-none min-h-full' },
+      attributes: { class: 'md' },
       handleClick(view, pos, event) {
         const target = event.target.closest('a');
         if (!target) return false;
@@ -222,6 +222,9 @@ export function Editor({
     },
   });
 
+  const ai = useAiRewrite(editor, filePath);
+  const groups = useMemo(() => slashGroups({ aiAvailable: ai.available }), [ai.available]);
+
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
@@ -262,9 +265,35 @@ export function Editor({
     [onChange],
   );
 
+  // Link-to-page picker opens next to the caret.
+  const openPicker = useCallback(() => {
+    if (!editor) return;
+    const coords = editor.view.coordsAtPos(editor.state.selection.from);
+    const left = Math.max(12, Math.min(coords.left, window.innerWidth - 332));
+    const top = coords.bottom + 300 > window.innerHeight ? Math.max(12, coords.top - 300) : coords.bottom + 8;
+    setPicker({ left, top });
+  }, [editor]);
+
+  const handleSlashAction = useCallback(
+    (action, rect) => {
+      if (action === 'ai-page') ai.open('page', rect);
+      else if (action === 'link-page') openPicker();
+      else if (action === 'image') {
+        const url = window.prompt('Image URL:');
+        if (url) editor.chain().focus().setImage({ src: url }).run();
+      }
+    },
+    [ai, editor, openPicker],
+  );
+
+  const applyImageAttrs = () => {
+    editor.commands.updateAttributes('image', { alt: imgAlt, src: imgSrc });
+    editor.commands.focus();
+  };
+
   if (!filePath) {
     return (
-      <div className="editor" style={{ alignItems: 'center', justifyContent: 'center', color: 'var(--text-faint)' }}>
+      <div className="editor" style={{ alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
         Select a file to start editing
       </div>
     );
@@ -272,19 +301,44 @@ export function Editor({
 
   return (
     <div className="editor" onDragOver={(e) => e.preventDefault()}>
-      {/* Breadcrumb bar */}
-      <div className="crumbbar">
+      <header className="pagebar">
+        {onShowSidebar && (
+          <button className="iconbtn" aria-label="Show sidebar" title="Show sidebar" onClick={onShowSidebar}>
+            <Icon name="panelLeft" size={16} />
+          </button>
+        )}
         <Breadcrumb path={filePath} />
-        <div className="crumbbar__spacer" />
-        <div className="crumbbar__actions">
+        <div className="pagebar__spacer" />
+        <div className="pagebar__actions">
           <span className="savepill-desktop">
             <SavePill dirty={dirty} savedState={savedState} />
           </span>
 
-          {/* Version history */}
+          {ai.available && !rawMode && (
+            <button
+              type="button"
+              className="aibtn"
+              disabled={Boolean(ai.rewriting)}
+              onClick={(e) => ai.open('page', e.currentTarget.getBoundingClientRect())}
+            >
+              <Icon name="sparkles" size={14} />
+              {ai.rewriting === 'page' ? 'Rewriting…' : 'AI Rewrite'}
+            </button>
+          )}
+
+          <div className="seg" role="group" aria-label="Editor mode">
+            <button className={!rawMode ? 'active' : ''} aria-pressed={!rawMode} onClick={() => rawMode && toggleRaw()}>
+              Editor
+            </button>
+            <button className={rawMode ? 'active' : ''} aria-pressed={rawMode} onClick={() => !rawMode && toggleRaw()}>
+              Raw
+            </button>
+          </div>
+
           <div style={{ position: 'relative', display: 'inline-flex' }}>
             <button
               className={`iconbtn${historyOpen ? ' iconbtn--on' : ''}`}
+              aria-label="Version history"
               title="Version history"
               onClick={() => setHistoryOpen((v) => !v)}
             >
@@ -299,123 +353,82 @@ export function Editor({
               </>
             )}
           </div>
-
-          {/* Editor / Raw toggle */}
-          <div className="seg">
-            <button className={!rawMode ? 'active' : ''} onClick={() => rawMode && toggleRaw()}>
-              Editor
-            </button>
-            <button className={rawMode ? 'active' : ''} onClick={() => !rawMode && toggleRaw()}>
-              <Icon name="code" size={13} />
-              Raw
-            </button>
-          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Formatting toolbar (editor mode only) */}
-      {!rawMode && <Toolbar editor={editor} />}
-
-      {/* Image attribute bar */}
       {!rawMode && imageMenuVisible && editor && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            background: 'var(--bg-elevated)',
-            borderBottom: '1px solid var(--border)',
-            padding: '6px 24px',
-            fontSize: 13,
-          }}
-        >
-          <label style={{ color: 'var(--text-faint)', flexShrink: 0 }}>Alt</label>
+        <div className="imgbar">
+          <label htmlFor="nw-img-alt">Alt</label>
           <input
+            id="nw-img-alt"
             value={imgAlt}
             onChange={(e) => setImgAlt(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                editor.commands.updateAttributes('image', { alt: imgAlt, src: imgSrc });
-                editor.commands.focus();
-              }
+              if (e.key === 'Enter') applyImageAttrs();
               e.stopPropagation();
             }}
             placeholder="alt text"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-bright)',
-              borderRadius: 'var(--radius-sm)',
-              color: 'var(--text)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 12,
-              padding: '2px 8px',
-              outline: 'none',
-              width: 120,
-            }}
+            style={{ width: 140 }}
           />
-          <label style={{ color: 'var(--text-faint)', flexShrink: 0 }}>Src</label>
+          <label htmlFor="nw-img-src">Src</label>
           <input
+            id="nw-img-src"
             value={imgSrc}
             onChange={(e) => setImgSrc(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                editor.commands.updateAttributes('image', { alt: imgAlt, src: imgSrc });
-                editor.commands.focus();
-              }
+              if (e.key === 'Enter') applyImageAttrs();
               e.stopPropagation();
             }}
             placeholder="url"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-bright)',
-              borderRadius: 'var(--radius-sm)',
-              color: 'var(--text)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 12,
-              padding: '2px 8px',
-              outline: 'none',
-              width: 200,
-            }}
+            style={{ width: 220 }}
           />
-          <button
-            onClick={() => {
-              editor.commands.updateAttributes('image', { alt: imgAlt, src: imgSrc });
-              editor.commands.focus();
-            }}
-            style={{
-              background: 'rgba(224,74,56,0.15)',
-              color: 'var(--accent)',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              padding: '3px 10px',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
+          <button type="button" className="btn" style={{ height: 26 }} onClick={applyImageAttrs}>
             Apply
           </button>
         </div>
       )}
 
-      {/* Canvas */}
       <div
         className="canvas"
         ref={canvasRef}
         onClick={(e) => {
-          if (!rawMode && editor && !e.target.closest('.ProseMirror')) {
-            editor.commands.focus('end');
-          }
+          if (rawMode || !editor) return;
+          if (!e.target.closest('.ProseMirror, .rail, .aireview, .doc__meta')) editor.commands.focus('end');
         }}
       >
-        {rawMode ? (
-          <RawEditor value={rawValue} onChange={handleRawChange} />
-        ) : (
-          <article className="doc" key={filePath}>
-            <EditorContent editor={editor} />
-          </article>
-        )}
+        <div className="canvas__inner">
+          {rawMode ? (
+            <RawEditor value={rawValue} onChange={handleRawChange} />
+          ) : (
+            <article className="doc" key={filePath}>
+              <div className="doc__meta">
+                <span className="doc__icon" aria-hidden="true">
+                  <Icon name="page" size={30} stroke={1.2} />
+                </span>
+                <span className="doc__path">{filePath}</span>
+              </div>
+              <AiReviewBar ai={ai} />
+              <EditorContent editor={editor} />
+            </article>
+          )}
+          {!rawMode && (
+            <MetaRail
+              filePath={filePath}
+              content={content}
+              tree={EMPTY_TREE}
+              onNavigate={onNavigate}
+              canvasRef={canvasRef}
+            />
+          )}
+        </div>
       </div>
+
+      {editor && !rawMode && <BubbleToolbar editor={editor} ai={ai} onLinkToPage={openPicker} />}
+      {editor && !rawMode && <SlashMenu editor={editor} groups={groups} onAction={handleSlashAction} />}
+      {editor && !rawMode && <TableControls editor={editor} canvasRef={canvasRef} />}
+      <AiRewritePopover ai={ai} />
+      {picker && editor && <FileLinkPicker editor={editor} style={picker} onClose={() => setPicker(null)} />}
+      {ai.error && <Toast message={ai.error} onDismiss={ai.clearError} />}
     </div>
   );
 }

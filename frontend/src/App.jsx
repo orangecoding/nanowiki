@@ -25,23 +25,24 @@ import { flattenTree, resolveRelative } from './utils/fileLinks.js';
 
 const DEFAULT_SETTINGS = { accent: 'coral', width: 'focus', density: 'cozy' };
 
+// Accent shades are dark enough to pass 4.5:1 as text on white.
 const ACCENTS = {
-  coral: { a: '#e04a38', dim: '#c13827', glow: 'rgba(224,74,56,0.18)' },
-  blue: { a: '#3b82f6', dim: '#2563eb', glow: 'rgba(59,130,246,0.20)' },
-  green: { a: '#10b981', dim: '#059669', glow: 'rgba(16,185,129,0.18)' },
-  amber: { a: '#f59e0b', dim: '#d97706', glow: 'rgba(245,158,11,0.18)' },
-  violet: { a: '#8b5cf6', dim: '#7c3aed', glow: 'rgba(139,92,246,0.20)' },
+  coral: { a: '#c13827', dim: '#a32d1f', glow: 'rgba(193,56,39,0.14)' },
+  blue: { a: '#1f6fc5', dim: '#1a5ea8', glow: 'rgba(31,111,197,0.14)' },
+  green: { a: '#0f7a55', dim: '#0b6446', glow: 'rgba(15,122,85,0.14)' },
+  amber: { a: '#b45309', dim: '#92400e', glow: 'rgba(180,83,9,0.14)' },
+  violet: { a: '#6d3fd1', dim: '#5b33b3', glow: 'rgba(109,63,209,0.14)' },
 };
 
 function Brand({ small }) {
   return (
     <div className="brand">
-      <BrandMark size={small ? 24 : 26} radius={small ? 6 : 7} className="brand__mark" />
+      <BrandMark size={small ? 24 : 22} radius={6} className="brand__mark" />
       <span className="brand__name">
         <span className="n">Nano</span>
         <span className="w">Wiki</span>
       </span>
-      {!small && <span className="brand__ver mono">v{rootPkg.version}</span>}
+      {!small && <span className="brand__ver">v{rootPkg.version}</span>}
     </div>
   );
 }
@@ -52,8 +53,8 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
-    const v = parseInt(localStorage.getItem('nw-sbw') || '288', 10);
-    return isNaN(v) ? 288 : Math.max(220, Math.min(460, v));
+    const v = parseInt(localStorage.getItem('nw-sbw') || '248', 10);
+    return isNaN(v) ? 248 : Math.max(220, Math.min(460, v));
   });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [recentPaths, setRecentPaths] = useState(() => {
@@ -236,26 +237,71 @@ export default function App() {
       setSheet(null);
       if (id === 'new-file') handleCreate('file', null);
       else if (id === 'new-folder') handleCreate('folder', null);
-      else if (id === 'settings') setSettingsOpen(true);
+      else if (id === 'settings') {
+        // The appearance popover is anchored in the sidebar footer.
+        setSidebarCollapsed(false);
+        setSettingsOpen(true);
+      }
     },
     [handleCreate],
   );
 
   const flatFiles = flattenTree(tree);
 
-  const sidebarContent = (
+  const renderSidebar = (inDrawer) => (
     <>
-      <div className="sidebar__head">
-        <span className="sidebar__title">Workspace</span>
-        <div className="sidebar__actions">
-          <button className="iconbtn" title="New page" onClick={() => handleCreate('file', null)}>
-            <Icon name="newFile" size={16} />
+      <div className="sb-brand">
+        <Brand />
+        {inDrawer ? (
+          <button className="iconbtn" aria-label="Close sidebar" title="Close" onClick={() => setDrawerOpen(false)}>
+            <Icon name="x" size={16} />
           </button>
-          <button className="iconbtn" title="New folder" onClick={() => handleCreate('folder', null)}>
-            <Icon name="newFolder" size={16} />
+        ) : (
+          <button
+            className="iconbtn"
+            aria-label="Hide sidebar"
+            title="Hide sidebar"
+            onClick={() => setSidebarCollapsed(true)}
+          >
+            <Icon name="panelLeft" size={16} />
+          </button>
+        )}
+      </div>
+
+      <nav className="sb-nav" aria-label="Workspace">
+        <button className="sb-item" onClick={() => setPaletteOpen(true)}>
+          <Icon name="search" size={16} />
+          <span className="sb-item__label">Search</span>
+          <span className="sb-item__kbd">⌘K</span>
+        </button>
+        <button className="sb-item" onClick={() => handleCreate('file', null)}>
+          <Icon name="plus" size={16} />
+          <span className="sb-item__label">New page</span>
+        </button>
+      </nav>
+
+      <div className="sb-section">
+        <span className="sb-section__label">Pages</span>
+        <div className="sb-section__actions">
+          <button
+            className="iconbtn iconbtn--sm"
+            aria-label="New page"
+            title="New page"
+            onClick={() => handleCreate('file', null)}
+          >
+            <Icon name="newFile" size={14} />
+          </button>
+          <button
+            className="iconbtn iconbtn--sm"
+            aria-label="New folder"
+            title="New folder"
+            onClick={() => handleCreate('folder', null)}
+          >
+            <Icon name="newFolder" size={14} />
           </button>
         </div>
       </div>
+
       <div className="sidebar__tree">
         <FileTree
           tree={tree}
@@ -269,63 +315,43 @@ export default function App() {
           toggleFolder={toggleFolder}
         />
       </div>
-      <div className="sidebar__foot">
-        <Icon name="folder" size={13} />
-        <span>{flatFiles.length} pages</span>
-        <span className="mono" style={{ marginLeft: 'auto' }}>
-          ~/wiki
-        </span>
-      </div>
-    </>
-  );
 
-  return (
-    <div className={`app${settings.density === 'compact' ? ' compact' : ''}`}>
-      {/* Desktop top bar */}
-      <header className="topbar">
-        <button
-          className={`iconbtn${sidebarCollapsed ? '' : ' iconbtn--on'}`}
-          title={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
-          onClick={() => setSidebarCollapsed((v) => !v)}
-        >
-          <Icon name="panelLeft" size={17} />
-        </button>
-        <Brand />
-        <button className="omnibox" onClick={() => setPaletteOpen(true)}>
-          <Icon name="search" size={16} style={{ color: 'var(--text-muted)' }} />
-          <span className="omnibox__label">Search or jump to a page…</span>
-          <span className="omnibox__kbd">
-            <span className="kbd">⌘</span>
-            <span className="kbd">K</span>
-          </span>
-        </button>
-        <div className="topbar__right">
-          <button className="iconbtn" title="Quick actions" onClick={() => setPaletteOpen(true)}>
-            <Icon name="bolt" size={17} />
-          </button>
-          <div style={{ position: 'relative' }}>
+      <div className="sb-foot">
+        {!inDrawer && (
+          <div className="sb-foot__anchor">
             <button
-              className={`iconbtn${settingsOpen ? ' iconbtn--on' : ''}`}
-              title="Appearance"
+              className={`sb-item${settingsOpen ? ' sb-item--on' : ''}`}
+              aria-expanded={settingsOpen}
               onClick={() => setSettingsOpen((v) => !v)}
             >
-              <Icon name="settings" size={17} />
+              <Icon name="settings" size={16} />
+              <span className="sb-item__label">Appearance</span>
             </button>
             {settingsOpen && (
               <>
                 <div style={{ position: 'fixed', inset: 0, zIndex: 55 }} onClick={() => setSettingsOpen(false)} />
-                <div className="pop settings" style={{ right: 0, top: 'calc(100% + 8px)', zIndex: 60 }}>
+                <div className="pop settings settings-pop">
                   <AppearanceSettings settings={settings} setSettings={setSettings} />
                 </div>
               </>
             )}
           </div>
+        )}
+        <div className="sb-foot__meta">
+          <span>{flatFiles.length} pages</span>
+          <span className="mono">~/wiki</span>
         </div>
-      </header>
+      </div>
+    </>
+  );
 
+  const showSidebarButton = sidebarCollapsed ? () => setSidebarCollapsed(false) : null;
+
+  return (
+    <div className={`app${settings.density === 'compact' ? ' compact' : ''}`}>
       {/* Mobile top bar */}
       <header className="mtopbar">
-        <button className="iconbtn hamburger" onClick={() => setDrawerOpen(true)}>
+        <button className="iconbtn hamburger" aria-label="Open sidebar" onClick={() => setDrawerOpen(true)}>
           <Icon name="menu" size={18} />
         </button>
         <Brand small />
@@ -337,26 +363,40 @@ export default function App() {
       <div className="body">
         {!sidebarCollapsed && (
           <aside className="sidebar" style={{ flexBasis: sidebarWidth, width: sidebarWidth, minWidth: sidebarWidth }}>
-            {sidebarContent}
+            {renderSidebar(false)}
           </aside>
         )}
         {!sidebarCollapsed && (
           <div
             className="sb-handle"
             onMouseDown={startResize}
-            onDoubleClick={() => setSidebarWidth(288)}
+            onDoubleClick={() => setSidebarWidth(248)}
             title="Drag to resize · double-click to reset"
           />
         )}
 
         <main className="main">
           {!activePath ? (
-            <EmptyState
-              onOpenFile={openFile}
-              onOpenPalette={() => setPaletteOpen(true)}
-              onCreate={handleCreate}
-              recentPaths={recentPaths}
-            />
+            <>
+              {showSidebarButton && (
+                <div className="pagebar">
+                  <button
+                    className="iconbtn"
+                    aria-label="Show sidebar"
+                    title="Show sidebar"
+                    onClick={showSidebarButton}
+                  >
+                    <Icon name="panelLeft" size={16} />
+                  </button>
+                </div>
+              )}
+              <EmptyState
+                onOpenFile={openFile}
+                onOpenPalette={() => setPaletteOpen(true)}
+                onCreate={handleCreate}
+                recentPaths={recentPaths}
+              />
+            </>
           ) : (
             <Editor
               filePath={activePath}
@@ -367,6 +407,7 @@ export default function App() {
               dirty={dirty}
               onNavigate={handleNavigate}
               canvasRef={canvasRef}
+              onShowSidebar={showSidebarButton}
             />
           )}
         </main>
@@ -378,7 +419,7 @@ export default function App() {
           <span className="navitem__icon">
             <Icon name="panelLeft" size={20} />
           </span>
-          Files
+          Pages
         </button>
         <button className="navitem" onClick={() => setPaletteOpen(true)}>
           <span className="navitem__icon">
@@ -399,7 +440,7 @@ export default function App() {
           <span className="navitem__icon">
             <Icon name="settings" size={20} />
           </span>
-          Theme
+          Appearance
         </button>
       </nav>
 
@@ -407,34 +448,7 @@ export default function App() {
       {drawerOpen && (
         <div className="drawer">
           <div className="drawer__scrim" onClick={() => setDrawerOpen(false)} />
-          <div className="drawer__panel">
-            <div className="sidebar__head">
-              <Brand small />
-              <button className="iconbtn" onClick={() => setDrawerOpen(false)}>
-                <Icon name="x" size={16} />
-              </button>
-            </div>
-            <div className="sidebar__tree">
-              <FileTree
-                tree={tree}
-                activePath={activePath}
-                onOpen={openFile}
-                onCreate={handleCreate}
-                onRename={rename}
-                onDelete={remove}
-                onMove={move}
-                openFolders={openFolders}
-                toggleFolder={toggleFolder}
-              />
-            </div>
-            <div className="sidebar__foot">
-              <Icon name="folder" size={13} />
-              <span>{flatFiles.length} pages</span>
-              <span className="mono" style={{ marginLeft: 'auto' }}>
-                ~/wiki
-              </span>
-            </div>
-          </div>
+          <div className="drawer__panel">{renderSidebar(true)}</div>
         </div>
       )}
 
@@ -446,14 +460,14 @@ export default function App() {
             <div className="sheet__grip" />
             <div className="sheet__head">
               <span className="sheet__title">On this page</span>
-              <button className="iconbtn" onClick={() => setSheet(null)}>
+              <button className="iconbtn" aria-label="Close" onClick={() => setSheet(null)}>
                 <Icon name="x" size={16} />
               </button>
             </div>
             <div className="sheet__body">
               <nav className="outline">
                 {extractHeadings(content).length === 0 ? (
-                  <span style={{ color: 'var(--text-faint)', fontSize: 13 }}>No headings</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>No headings</span>
                 ) : (
                   extractHeadings(content).map((h) => (
                     <a
@@ -481,7 +495,7 @@ export default function App() {
             <div className="sheet__grip" />
             <div className="sheet__head">
               <span className="sheet__title">Appearance</span>
-              <button className="iconbtn" onClick={() => setSheet(null)}>
+              <button className="iconbtn" aria-label="Close" onClick={() => setSheet(null)}>
                 <Icon name="x" size={16} />
               </button>
             </div>
