@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 import cors from '@fastify/cors';
@@ -40,15 +40,23 @@ export async function build(opts = {}) {
 
   // Serve built frontend in production (when dist/ exists)
   if (existsSync(frontendDist)) {
+    // This registration owns reply.sendFile, the SPA fallback below needs it
     await fastify.register(staticFiles, {
       root: frontendDist,
       prefix: '/',
-      decorateReply: false,
       wildcard: false,
     });
-    // SPA catch-all: serve index.html for unmatched GET routes
+    // SPA catch-all: serve index.html for unmatched page navigations. Missing
+    // assets (scripts, styles) stay 404 instead of getting HTML back.
     fastify.setNotFoundHandler(async (req, reply) => {
-      if (req.method === 'GET' && !req.url.startsWith('/api') && !req.url.startsWith('/files') && req.url !== '/ws') {
+      const wantsPage = req.headers.accept?.includes('text/html');
+      if (
+        req.method === 'GET' &&
+        wantsPage &&
+        !req.url.startsWith('/api') &&
+        !req.url.startsWith('/files') &&
+        req.url !== '/ws'
+      ) {
         return reply.type('text/html').sendFile('index.html', frontendDist);
       }
       reply.status(404).send({ error: 'Not found' });
@@ -85,7 +93,7 @@ if (isMain) {
   const { stopWatcher } = await import('./services/watcher.js');
 
   const app = await build({
-    disableRequestLogging: true,
+    logController: new LogController({ disableRequestLogging: true }),
     logger: {
       level: 'info',
       transport: {

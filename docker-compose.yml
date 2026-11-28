@@ -6,7 +6,13 @@ services:
       dockerfile: Dockerfile
     image: ghcr.io/orangecoding/nanowiki:latest
     restart: unless-stopped
+    # Passes the LLM settings from .env into the container (optional file).
+    env_file:
+      - path: .env
+        required: false
+    # Takes precedence over env_file: .env holds the host path, the container always uses /data.
     environment:
+      - NANOWIKI_DATA_DIR=/data
       - PORT=${PORT:-3000}
     ports:
       - '${PORT:-3000}:${PORT:-3000}'

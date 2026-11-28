@@ -1,53 +1,98 @@
-# NanoWiki
-
 <p align="center">
-<a href="https://orange-coding.net/">
-<picture>
-  <img alt="Logo" src="https://github.com/orangecoding/nanowiki/blob/master/docs/nanowiki.png" width="200">
-</picture>
-</a>
+  <img src="docs/nanowiki.png" alt="NanoWiki logo" width="120">
 </p>
 
-A local wiki that reads and writes Markdown files from a directory on your machine. No login, no cloud, no database to manage.
+<h1 align="center">NanoWiki</h1>
 
 <p align="center">
-  <img src="https://github.com/orangecoding/nanowiki/actions/workflows/test.yml/badge.svg" alt="Tests" />
-  <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License" />
-  <img src="https://github.com/orangecoding/nanowiki/actions/workflows/docker.yml/badge.svg" alt="Docker" />
+  A small self-hosted wiki for a folder of Markdown files.<br>
+  No login, no cloud, no database to look after.
 </p>
 
----
+<p align="center">
+  <a href="https://github.com/orangecoding/nanowiki/actions/workflows/test.yml"><img src="https://github.com/orangecoding/nanowiki/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/orangecoding/nanowiki/actions/workflows/docker.yml"><img src="https://github.com/orangecoding/nanowiki/actions/workflows/docker.yml/badge.svg" alt="Docker image"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
+</p>
 
-![Nanowiki](docs/screen.png)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#ai-rewrite-optional">AI rewrite</a> ·
+  <a href="#development">Development</a>
+</p>
 
----
+![NanoWiki showing a page with a Mermaid diagram, a table, the file tree and the page outline](docs/screen.png)
+
+Point NanoWiki at a folder and every `.md` file in it becomes a page. You get an editor, full-text search and a file tree in the browser, while your notes stay plain Markdown on disk. Edit them in your IDE, sync them with git or Syncthing, grep them. NanoWiki picks up the changes.
+
+## Quick start
+
+```bash
+docker run -d --name nanowiki -p 3000:3000 -v /path/to/your/wiki:/data ghcr.io/orangecoding/nanowiki:latest
+```
+
+Open [http://localhost:3000](http://localhost:3000) and start writing.
+
+> [!WARNING]
+> NanoWiki has no login. Anyone who can reach the port can read and edit every page. Keep it on your own machine or network, or put it behind a reverse proxy that handles authentication.
 
 ## Features
 
-- **WYSIWYG editor** with toolbar (Bold, Italic, Strikethrough, Code, H1-H3, Lists, Links, Code Blocks, Tables)
-- **Raw Markdown mode** via CodeMirror 6 with syntax highlighting
-- **File tree** - browse, create, rename, and delete `.md` files and folders
-- **Full-text search** - SQLite FTS5, updated incrementally as files change
-- **Image drag & drop** - images are saved next to the `.md` file
-- **AI rewrite** - rephrase or improve selected text using an LLM of your choice
-- **Auto-save** - debounced 500ms, dirty indicator in the tab title
-- **External change detection** - notifies you when a file is modified outside the app
+**Writing**
 
----
+- WYSIWYG editor. Type `/` for the block menu, select text for the formatting toolbar.
+- Tables with controls to add and remove rows and columns.
+- Code blocks with syntax highlighting.
+- Mermaid diagrams (flowchart, sequence, mind map, Gantt) with a live preview while you type.
+- Raw mode when you'd rather edit the Markdown directly.
+- Drop an image into a page and it's saved next to the `.md` file.
+- Link to another page from the `/` menu, or drag a page from the tree into the text.
 
-## Running NanoWiki
+**Finding things**
 
-### Docker Compose (recommended)
+- `⌘K` / `Ctrl+K` opens the command palette: recent pages, file names and full-text search over every page (SQLite FTS5). Type `>` for actions.
+- An "On this page" outline that follows along as you scroll.
+
+**Files**
+
+- File tree to create, rename, delete and move pages and folders (drag and drop).
+- Auto-save half a second after you stop typing.
+- Changes made outside the app show up right away. If the page you have open changed on disk, NanoWiki asks before reloading it.
+
+**Extras**
+
+- Optional [AI rewrite](#ai-rewrite-optional) for a selection or a whole page, using OpenAI, Anthropic or a local Ollama model.
+- Appearance settings for accent color, reading width and density.
+
+<p align="center">
+  <img src="docs/search.png" alt="Command palette with full-text search results" width="760">
+</p>
+
+### Keyboard shortcuts
+
+| Keys                     | Action                              |
+| ------------------------ | ----------------------------------- |
+| `⌘K` / `Ctrl+K` (or `F`) | Open the command palette and search |
+| `Ctrl+N` (macOS)         | New page in the current folder      |
+| `/`                      | Block menu inside the editor        |
+| `Esc`                    | Close menus and dialogs             |
+
+## Installation
+
+### Docker Compose
 
 ```bash
-cp .env.example .env
-# set NANOWIKI_DATA_DIR and PORT in .env, then:
+git clone https://github.com/orangecoding/nanowiki.git
+cd nanowiki
 docker compose up -d
 ```
 
-Defaults are `./data` and port `3000`, so it works out of the box without touching `.env`.
+Without a `.env` file this serves `./data` on port 3000. To use another folder or port, copy `.env.example` to `.env` and set `NANOWIKI_DATA_DIR` and `PORT`.
 
-### Plain Docker
+### Docker
 
 ```bash
 docker run -d \
@@ -58,95 +103,96 @@ docker run -d \
   ghcr.io/orangecoding/nanowiki:latest
 ```
 
-### Bare metal
+Images are built for `linux/amd64` and `linux/arm64`, so a Raspberry Pi with a 64-bit OS works too.
 
-Requires Node.js 22+.
+### From source
+
+Needs Node.js 22.22 or newer and Yarn.
 
 ```bash
-yarn run start
+git clone https://github.com/orangecoding/nanowiki.git
+cd nanowiki
+yarn install
+cp .env.example .env   # then set NANOWIKI_DATA_DIR
+yarn start
 ```
 
----
+`yarn start` builds the frontend and serves everything on `PORT` from `.env` (3001 in the example file).
 
-## AI Rewrite
+## Configuration
 
-Select any text in the editor and click the AI rewrite button to rephrase or improve it. The feature requires an LLM provider configured in `.env`. Three options are supported:
+Everything is configured with environment variables. Outside Docker they're read from `.env` in the project root.
 
-**OpenAI**
+| Variable            | Default                       | Description                                  |
+| ------------------- | ----------------------------- | -------------------------------------------- |
+| `NANOWIKI_DATA_DIR` | `/data` in Docker, else none  | Folder with your Markdown files. Must exist. |
+| `PORT`              | `3000` in Docker, else `3001` | HTTP port.                                   |
 
-```
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-4o-mini
-```
+The LLM variables are listed under [AI rewrite](#ai-rewrite-optional).
 
-**Anthropic / Claude**
+### Where your data lives
 
-```
-ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-sonnet-4-6
-```
+Your folder is the source of truth. NanoWiki adds two things to it:
 
-**Ollama (local, no API key needed)**
+- `.nanowiki.db`, the search index. It's rebuilt on every start, so it's safe to delete. Add it to `.gitignore` if the folder is a git repo.
+- Images you drop into a page, stored next to that page's `.md` file.
 
-```
+## AI rewrite (optional)
+
+Select text and click **AI Rewrite**, or type `/` and pick **Rewrite page**. Choose a tone (Neutral, Formal, Casual, Friendly) and a style (Professional, Creative, Concise, Detailed), then accept or revert the result.
+
+Set up one provider. If none is configured, the AI buttons are hidden.
+
+| Provider  | Variables                              | Default model       |
+| --------- | -------------------------------------- | ------------------- |
+| OpenAI    | `OPENAI_API_KEY`, `OPENAI_MODEL`       | `gpt-4o-mini`       |
+| Anthropic | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `claude-sonnet-4-6` |
+| Ollama    | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`      | `llama3`            |
+
+```bash
+# .env, local Ollama example
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3
 ```
 
-Configure exactly one block. If none are set, the rewrite button is hidden.
+If more than one provider is set, OpenAI wins, then Anthropic, then Ollama.
 
----
+> [!NOTE]
+> With Docker Compose, put the variables in `.env` and they're passed into the container. With plain `docker run`, add them as `-e OPENAI_API_KEY=...`. To reach Ollama on the host from inside a container, use `http://host.docker.internal:11434` instead of `localhost`.
 
-## Local Development
-
-**1. Install dependencies**
+## Development
 
 ```bash
 yarn install
-yarn --cwd backend install
-yarn --cwd frontend install
+cp .env.example .env   # set NANOWIKI_DATA_DIR
 ```
 
-**2. Configure**
+Run the backend and the Vite dev server in two terminals:
 
 ```bash
-cp .env.example .env
-# edit NANOWIKI_DATA_DIR and PORT
-```
-
-**3. Start**
-
-```bash
-# terminal 1 - backend
 node --env-file=.env backend/src/server.js
+```
 
-# terminal 2 - frontend (HMR at http://localhost:5173)
+```bash
 yarn dev
 ```
 
-Or build and serve everything together:
+The frontend runs at [http://localhost:5173](http://localhost:5173) with hot reload and proxies API calls to the backend.
 
-```bash
-yarn start   # http://localhost:3001
-```
+| Command              | What it does                                |
+| -------------------- | ------------------------------------------- |
+| `yarn dev`           | Vite dev server (frontend only, hot reload) |
+| `yarn build`         | Build the frontend into `frontend/dist`     |
+| `yarn start`         | Build the frontend, then serve everything   |
+| `yarn test`          | All tests (backend and frontend)            |
+| `yarn test:backend`  | Backend tests only                          |
+| `yarn test:frontend` | Frontend tests only                         |
+| `yarn lint`          | ESLint                                      |
+| `yarn format`        | Prettier, writes changes                    |
+| `yarn format:check`  | Prettier, check only (used in CI)           |
 
----
-
-## Scripts
-
-| Command              | What it does                                     |
-| -------------------- | ------------------------------------------------ |
-| `yarn dev`           | Vite dev server (frontend only, HMR)             |
-| `yarn start`         | Build frontend, start backend serving everything |
-| `yarn test`          | Run all tests (backend + frontend)               |
-| `yarn test:backend`  | Backend tests only                               |
-| `yarn test:frontend` | Frontend tests only                              |
-| `yarn lint`          | ESLint                                           |
-| `yarn format`        | Prettier (write)                                 |
-| `yarn format:check`  | Prettier (check, used in CI)                     |
-
----
+Bug reports and pull requests are welcome in the [issue tracker](https://github.com/orangecoding/nanowiki/issues).
 
 ## License
 
-Apache 2.0: see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](LICENSE).

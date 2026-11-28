@@ -38,13 +38,13 @@ export function ResizableImageView({ node, updateAttributes, selected }) {
         src={src}
         alt={alt || ''}
         style={{ width: width || undefined, maxWidth: '100%', display: 'block' }}
-        className={selected ? 'ring-2 ring-accent/60 rounded-sm' : ''}
+        className={selected ? 'ring-2 ring-accent/60 rounded-xs' : ''}
         draggable={false}
       />
       {selected && (
         <div
           onMouseDown={onResizeStart}
-          className="absolute bottom-0 right-0 w-4 h-4 bg-accent rounded-tl cursor-se-resize opacity-75 hover:opacity-100 transition-opacity"
+          className="absolute bottom-0 right-0 w-4 h-4 bg-accent rounded-tl-sm cursor-se-resize opacity-75 hover:opacity-100 transition-opacity"
           title="Drag to resize"
         />
       )}

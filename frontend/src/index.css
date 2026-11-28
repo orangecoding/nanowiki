@@ -1,6 +1,18 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@config '../tailwind.config.js';
+/* .outline is our table of contents class, not Tailwind's outline utility (1px outline in v4) */
+@source not inline('outline');
+
+/* Tailwind v4 dropped the gray default border color (now currentColor). Keep the v3 look. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
 
 /* ============================================================================
    NanoWiki - light, block-editor look. One theme only, no dark mode.

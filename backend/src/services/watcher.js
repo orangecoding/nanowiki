@@ -10,12 +10,19 @@ import { config } from '../config.js';
 import { upsertIndex, removeIndex } from './search.js';
 
 let watcher = null;
+let ready = null;
 const clients = new Set();
-const recentlySaved = new Set();
+// relPath -> expiry timer. Every save restarts the window, otherwise the timer of an
+// older autosave clears the mark of a newer one and our own write gets reported as
+// an external change.
+const recentlySaved = new Map();
 
 export function markSaved(relPath) {
-  recentlySaved.add(relPath);
-  setTimeout(() => recentlySaved.delete(relPath), 5000);
+  clearTimeout(recentlySaved.get(relPath));
+  recentlySaved.set(
+    relPath,
+    setTimeout(() => recentlySaved.delete(relPath), 5000),
+  );
 }
 
 export function addClient(socket) {
@@ -30,17 +37,25 @@ function broadcast(event) {
   }
 }
 
+/** Starts watching the data dir. Resolves once the initial scan is done. */
 export function startWatcher() {
-  if (watcher) return;
+  if (watcher) return ready;
   watcher = watch(config.dataDir, {
-    ignored: (path) => {
+    // Only folders and .md files matter. Skipping images and other assets keeps the
+    // number of watched paths down on big wikis.
+    ignored: (path, stats) => {
       const base = path.split('/').pop();
-      return base.startsWith('.') || base.endsWith('.db');
+      if (base.startsWith('.')) return true;
+      return Boolean(stats?.isFile()) && !base.endsWith('.md');
     },
     persistent: true,
     ignoreInitial: true,
     followSymlinks: false,
   });
+  ready = new Promise((resolve) => watcher.once('ready', resolve));
+
+  // Without a listener an 'error' event (EACCES, EMFILE, ...) would crash the process
+  watcher.on('error', (err) => console.error(`[watcher] ${err.message}`));
 
   watcher.on('add', (abs) => {
     if (!abs.endsWith('.md')) return;
@@ -73,11 +88,13 @@ export function startWatcher() {
   watcher.on('unlinkDir', (abs) => {
     broadcast({ type: 'file:deleted', path: relative(config.dataDir, abs) + '/' });
   });
+  return ready;
 }
 
 export async function stopWatcher() {
   if (watcher) {
     await watcher.close();
     watcher = null;
+    ready = null;
   }
 }
