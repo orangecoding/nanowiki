@@ -18,14 +18,8 @@ jobs:
           node-version: 22
           cache: 'yarn'
 
-      - name: Install root dependencies
-        run: yarn install
-
-      - name: Install backend dependencies
-        run: yarn --cwd backend install
-
-      - name: Install frontend dependencies
-        run: yarn --cwd frontend install
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
 
       - name: Run tests
         run: yarn test
