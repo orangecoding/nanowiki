@@ -148,3 +148,47 @@ describe('search index updates', () => {
     expect(search('folder delete beta')).toHaveLength(0);
   });
 });
+
+function uploadImage(filename, content = 'png-bytes') {
+  const boundary = '----nanowikitest';
+  const payload =
+    `--${boundary}\r\n` +
+    `Content-Disposition: form-data; name="file"; filename="${filename}"\r\n` +
+    'Content-Type: image/png\r\n\r\n' +
+    `${content}\r\n` +
+    `--${boundary}--\r\n`;
+  return app.inject({
+    method: 'POST',
+    url: '/api/images/note.md',
+    payload,
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+  });
+}
+
+describe('POST /api/images/*', () => {
+  it('saves the image next to the note and serves it under /files/', async () => {
+    const res = await uploadImage('pic.png');
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ relativePath: './pic.png', urlPath: '/files/pic.png' });
+    const served = await app.inject({ method: 'GET', url: '/files/pic.png' });
+    expect(served.statusCode).toBe(200);
+  });
+
+  it('strips leading dots so the image is not hidden from /files/', async () => {
+    const res = await uploadImage('.hidden.png');
+    expect(JSON.parse(res.body)).toEqual({ relativePath: './hidden.png', urlPath: '/files/hidden.png' });
+    const served = await app.inject({ method: 'GET', url: '/files/hidden.png' });
+    expect(served.statusCode).toBe(200);
+  });
+
+  it('suffixes a counter when the name is taken', async () => {
+    await uploadImage('Shot.PNG');
+    const res = await uploadImage('Shot.PNG');
+    expect(JSON.parse(res.body).relativePath).toBe('./Shot-1.png');
+  });
+
+  it('rejects a name that is only dots and an extension', async () => {
+    const res = await uploadImage('.png');
+    expect(res.statusCode).toBe(415);
+  });
+});

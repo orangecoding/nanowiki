@@ -23,15 +23,17 @@ export default async function imagesRoutes(fastify) {
     const data = await req.file({ limits: { fileSize: MAX_BYTES } });
     if (!data) return reply.status(400).send({ error: 'No file' });
 
-    const ext = extname(data.filename).toLowerCase();
+    // Leading dots would make the image a dotfile, which /files/ does not serve
+    const filename = basename(data.filename).replace(/^\.+/, '');
+    const ext = extname(filename).toLowerCase();
     if (!ALLOWED.has(ext)) return reply.status(415).send({ error: 'Unsupported type' });
 
-    let name = basename(data.filename);
+    const stem = filename.slice(0, -ext.length);
+    let name = filename;
     let dest = join(dir, name);
     let counter = 1;
     while (existsSync(dest)) {
-      const base = basename(data.filename, ext);
-      name = `${base}-${counter}${ext}`;
+      name = `${stem}-${counter}${ext}`;
       dest = join(dir, name);
       counter++;
     }
