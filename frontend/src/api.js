@@ -22,23 +22,31 @@ async function request(url, opts = {}) {
   return res.json();
 }
 
+// File and folder names may contain '#', '?', '%' or spaces, so every path segment is encoded
+const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/');
+
 export const getFiles = () => request('/api/files');
 
 export const createEntry = (type, path) => request('/api/files', { method: 'POST', body: { type, path } });
 
-export const renameEntry = (path, newPath) => request(`/api/files/${path}`, { method: 'PUT', body: { newPath } });
+export const renameEntry = (path, newPath) =>
+  request(`/api/files/${encodePath(path)}`, { method: 'PUT', body: { newPath } });
 
-export const deleteEntry = (path) => request(`/api/files/${path}`, { method: 'DELETE' });
+export const deleteEntry = (path) => request(`/api/files/${encodePath(path)}`, { method: 'DELETE' });
 
-export const getContent = (path) => request(`/api/content/${path}`).then((r) => r.content);
+export const getContent = (path) => request(`/api/content/${encodePath(path)}`).then((r) => r.content);
 
-export const saveContent = (path, content) => request(`/api/content/${path}`, { method: 'PUT', body: { content } });
+export const saveContent = (path, content) =>
+  request(`/api/content/${encodePath(path)}`, { method: 'PUT', body: { content } });
 
 export function uploadImage(mdPath, file) {
   const fd = new FormData();
   fd.append('file', file);
-  return fetch(`/api/images/${mdPath}`, { method: 'POST', body: fd }).then((r) => {
-    if (!r.ok) throw new Error(`Upload failed: ${r.status}`);
+  return fetch(`/api/images/${encodePath(mdPath)}`, { method: 'POST', body: fd }).then(async (r) => {
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(err.error ?? `Upload failed: ${r.status}`);
+    }
     return r.json();
   });
 }
@@ -48,10 +56,10 @@ export const searchFiles = (q) => request(`/api/search?q=${encodeURIComponent(q)
 let _version;
 export const getVersion = () => (_version ??= request('/api/version').then((r) => r.version));
 
-export const deleteImage = (urlPath) => {
-  // urlPath is like "/files/subdir/image.png" → strip prefix for API
-  const relPath = urlPath.replace(/^\/files\//, '');
-  return request(`/api/images/${relPath}`, { method: 'DELETE' });
+// filesPath is a decoded image path like "/files/sub dir/image.png"
+export const deleteImage = (filesPath) => {
+  const relPath = filesPath.replace(/^\/files\//, '');
+  return request(`/api/images/${encodePath(relPath)}`, { method: 'DELETE' });
 };
 
 export const getLlmConfig = () => request('/api/llm/config');

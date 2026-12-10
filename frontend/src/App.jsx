@@ -7,7 +7,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import rootPkg from '../../package.json';
 import { FileTree } from './components/FileTree/FileTree.jsx';
 import { Editor } from './components/Editor/Editor.jsx';
-import { extractHeadings } from './components/MetaRail.jsx';
+import { extractHeadings, scrollToHeading } from './components/MetaRail.jsx';
 import { Toast } from './components/Toast.jsx';
 import { Dialog } from './components/Dialog.jsx';
 import { Icon, BrandMark } from './components/Icon.jsx';
@@ -20,7 +20,7 @@ import { useOpenFolders } from './hooks/useOpenFolders.js';
 import { useDialog } from './hooks/useDialog.js';
 import { useEditor } from './hooks/useEditor.js';
 import { useWebSocket } from './hooks/useWebSocket.js';
-import { uploadImage, deleteImage } from './api.js';
+import { uploadImage, deleteImage, getContent, saveContent } from './api.js';
 import { flattenTree, resolveRelative } from './utils/fileLinks.js';
 
 const DEFAULT_SETTINGS = { accent: 'coral', width: 'focus', density: 'cozy' };
@@ -231,6 +231,37 @@ export default function App() {
     [activePath],
   );
 
+  // An upload that finished after the user opened another note: add the image to the note it was dropped on
+  const handleImageDetached = useCallback(async (notePath, { src, alt }) => {
+    try {
+      const markdown = await getContent(notePath);
+      const image = `![${alt.replace(/[[\]\\]/g, '\\$&')}](${src})`;
+      await saveContent(notePath, `${markdown.trimEnd()}\n\n${image}\n`);
+      setToast({ message: `Image added to the end of ${notePath}` });
+    } catch (err) {
+      setToast({ message: `Could not add the image to ${notePath}: ${err.message}` });
+    }
+  }, []);
+
+  // A file dropped where nothing handles it would make the browser open it and leave the app
+  useEffect(() => {
+    const isFileDrag = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+    const onDragOver = (e) => {
+      if (!isFileDrag(e) || e.defaultPrevented) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'none';
+    };
+    const onDrop = (e) => {
+      if (isFileDrag(e)) e.preventDefault();
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
+
   const handleAction = useCallback(
     (id) => {
       setPaletteOpen(false);
@@ -403,6 +434,7 @@ export default function App() {
               content={content}
               onChange={setContent}
               onImageDrop={handleImageDrop}
+              onImageDetached={handleImageDetached}
               savedState={savedState}
               dirty={dirty}
               onNavigate={handleNavigate}
@@ -477,6 +509,7 @@ export default function App() {
                       onClick={(e) => {
                         e.preventDefault();
                         setSheet(null);
+                        scrollToHeading(canvasRef.current, h.id);
                       }}
                     >
                       {h.text}

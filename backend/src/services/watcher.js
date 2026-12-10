@@ -7,6 +7,7 @@ import { watch } from 'chokidar';
 import { relative } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { config } from '../config.js';
+import { logger } from '../logger.js';
 import { upsertIndex, removeIndex } from './search.js';
 
 let watcher = null;
@@ -55,7 +56,7 @@ export function startWatcher() {
   ready = new Promise((resolve) => watcher.once('ready', resolve));
 
   // Without a listener an 'error' event (EACCES, EMFILE, ...) would crash the process
-  watcher.on('error', (err) => console.error(`[watcher] ${err.message}`));
+  watcher.on('error', (err) => logger.error(`File watcher: ${err.message}`));
 
   watcher.on('add', (abs) => {
     if (!abs.endsWith('.md')) return;

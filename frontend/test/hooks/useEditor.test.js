@@ -29,3 +29,88 @@ it('marks dirty when content changes', async () => {
   act(() => result.current.setContent('# Changed'));
   expect(result.current.dirty).toBe(true);
 });
+
+async function withFiles(files) {
+  const saves = [];
+  vi.doMock('../../src/api.js', () => ({
+    getContent: vi.fn((p) => Promise.resolve(files[p])),
+    saveContent: vi.fn((p, c) => {
+      saves.push([p, c]);
+      files[p] = c;
+      return Promise.resolve({});
+    }),
+  }));
+  const { useEditor } = await import('../../src/hooks/useEditor.js');
+  return { useEditor, saves };
+}
+
+const settle = (ms = 600) => act(() => new Promise((r) => setTimeout(r, ms)));
+
+it('deletes a removed image only after the next note was left as well', async () => {
+  const files = { 'a.md': '![x](/files/My%20Notes/a%20b.png)', 'b.md': 'b', 'c.md': 'c' };
+  const { useEditor } = await withFiles(files);
+  const onImageDelete = vi.fn();
+  const { result, rerender } = renderHook(({ path }) => useEditor(path, { onImageDelete }), {
+    initialProps: { path: 'a.md' },
+  });
+  await settle(0);
+  act(() => result.current.setContent('no image any more'));
+  await settle();
+  rerender({ path: 'b.md' });
+  await settle();
+  // It may still be pasted into b.md
+  expect(onImageDelete).not.toHaveBeenCalled();
+  rerender({ path: 'c.md' });
+  await settle(0);
+  expect(onImageDelete).toHaveBeenCalledWith('/files/My Notes/a b.png');
+});
+
+it('keeps an image that came back before the note was left', async () => {
+  const files = { 'a.md': '![x](/files/pic.png)', 'b.md': 'b', 'c.md': 'c' };
+  const { useEditor } = await withFiles(files);
+  const onImageDelete = vi.fn();
+  const { result, rerender } = renderHook(({ path }) => useEditor(path, { onImageDelete }), {
+    initialProps: { path: 'a.md' },
+  });
+  await settle(0);
+  act(() => result.current.setContent('cut'));
+  await settle();
+  act(() => result.current.setContent('pasted ![x](/files/pic.png)'));
+  await settle();
+  rerender({ path: 'b.md' });
+  await settle(0);
+  rerender({ path: 'c.md' });
+  await settle(0);
+  expect(onImageDelete).not.toHaveBeenCalled();
+});
+
+it('treats encoded and plain spellings of an image URL as the same image', async () => {
+  const files = { 'a.md': '![x](/files/Gr%C3%B6%C3%9Fe.png)', 'b.md': 'b', 'c.md': 'c' };
+  const { useEditor } = await withFiles(files);
+  const onImageDelete = vi.fn();
+  const { result, rerender } = renderHook(({ path }) => useEditor(path, { onImageDelete }), {
+    initialProps: { path: 'a.md' },
+  });
+  await settle(0);
+  act(() => result.current.setContent('![x](/files/Größe.png)'));
+  await settle();
+  rerender({ path: 'b.md' });
+  await settle(0);
+  rerender({ path: 'c.md' });
+  await settle(0);
+  expect(onImageDelete).not.toHaveBeenCalled();
+});
+
+it('ignores a load that finishes after another note was opened', async () => {
+  let finishA;
+  vi.doMock('../../src/api.js', () => ({
+    getContent: vi.fn((p) => (p === 'a.md' ? new Promise((r) => (finishA = r)) : Promise.resolve('# B'))),
+    saveContent: vi.fn().mockResolvedValue({}),
+  }));
+  const { useEditor } = await import('../../src/hooks/useEditor.js');
+  const { result, rerender } = renderHook(({ path }) => useEditor(path), { initialProps: { path: 'a.md' } });
+  rerender({ path: 'b.md' });
+  await settle(0);
+  await act(async () => finishA('# A'));
+  expect(result.current.content).toBe('# B');
+});

@@ -127,6 +127,7 @@ Everything is configured with environment variables. Outside Docker they're read
 | ------------------- | ----------------------------- | -------------------------------------------- |
 | `NANOWIKI_DATA_DIR` | `/data` in Docker, else none  | Folder with your Markdown files. Must exist. |
 | `PORT`              | `3000` in Docker, else `3001` | HTTP port.                                   |
+| `LOG_LEVEL`         | `info`                        | `debug`, `info`, `warn` or `error`.          |
 
 The LLM variables are listed under [AI rewrite](#ai-rewrite-optional).
 

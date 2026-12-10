@@ -30,4 +30,31 @@ describe('api', () => {
     const content = await getContent('readme.md');
     expect(content).toBe('# Hello');
   });
+
+  it('encodes every path segment so #, ? and % reach the right entry', async () => {
+    global.fetch.mockResolvedValue({ ok: true, status: 204, json: async () => ({}) });
+    const api = await import('../src/api.js?' + Date.now() + 2);
+    await api.deleteEntry('C#');
+    await api.renameEntry('My Notes/Why?.md', 'x.md');
+    await api.saveContent('100% done.md', '');
+    await api.uploadImage('C#/tips.md', new Blob(['x']));
+    await api.deleteImage('/files/My Notes/a b#1.png');
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([
+      '/api/files/C%23',
+      '/api/files/My%20Notes/Why%3F.md',
+      '/api/content/100%25%20done.md',
+      '/api/images/C%23/tips.md',
+      '/api/images/My%20Notes/a%20b%231.png',
+    ]);
+  });
+
+  it('reports the server error of a failed upload', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 413,
+      json: async () => ({ error: 'Image is larger than 10 MB' }),
+    });
+    const { uploadImage } = await import('../src/api.js?' + Date.now() + 3);
+    await expect(uploadImage('a.md', new Blob(['x']))).rejects.toThrow('Image is larger than 10 MB');
+  });
 });

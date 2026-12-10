@@ -28,6 +28,21 @@ export function extractHeadings(markdown) {
   return headings;
 }
 
+// Scrolls the editor canvas so the heading with this outline id sits below the page bar
+export function scrollToHeading(canvas, id) {
+  if (!canvas) return;
+  let el = null;
+  for (const h of canvas.querySelectorAll('h1, h2, h3')) {
+    if (slug(h.textContent.trim()) === id) {
+      el = h;
+      break;
+    }
+  }
+  if (!el) return;
+  const top = el.getBoundingClientRect().top - canvas.getBoundingClientRect().top + canvas.scrollTop - 72;
+  canvas.scrollTo({ top, behavior: 'smooth' });
+}
+
 function findBacklinks(_filePath, _tree) {
   // Backlinks detection from file tree (simplified no content search)
   // In production this could be a backend call
@@ -40,24 +55,7 @@ export function MetaRail({ filePath, content, tree, onNavigate, canvasRef }) {
   const activeId = useScrollSpy(canvasRef, headingIds);
   const backlinks = useMemo(() => findBacklinks(filePath, tree), [filePath, tree]);
 
-  const jumpTo = useCallback(
-    (id) => {
-      const canvas = canvasRef?.current;
-      if (!canvas) return;
-      const headings = canvas.querySelectorAll('h1, h2, h3');
-      let el = null;
-      for (const h of headings) {
-        if (slug(h.textContent.trim()) === id) {
-          el = h;
-          break;
-        }
-      }
-      if (!el) return;
-      const top = el.getBoundingClientRect().top - canvas.getBoundingClientRect().top + canvas.scrollTop - 72;
-      canvas.scrollTo({ top, behavior: 'smooth' });
-    },
-    [canvasRef],
-  );
+  const jumpTo = useCallback((id) => scrollToHeading(canvasRef?.current, id), [canvasRef]);
 
   return (
     <aside className="rail">
