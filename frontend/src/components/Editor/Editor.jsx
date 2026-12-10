@@ -12,6 +12,7 @@ import Strike from '@tiptap/extension-strike';
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { createLowlight, common } from 'lowlight';
+import { EditorState } from '@tiptap/pm/state';
 import { useState, useEffect, useCallback, useRef, useMemo, startTransition } from 'react';
 import { RawEditor } from './RawEditor.jsx';
 import { ResizableImage } from './ResizableImage.js';
@@ -30,6 +31,12 @@ import { Toast } from '../Toast.jsx';
 import { titleFromPath } from '../../utils/fileLinks.js';
 
 const lowlight = createLowlight(common);
+
+// A fresh state with the same document and plugins drops the undo history
+function resetHistory(editor) {
+  const { state, view } = editor;
+  view.updateState(EditorState.create({ doc: state.doc, selection: state.selection, plugins: state.plugins }));
+}
 
 const CodeBlock = CodeBlockLowlight.extend({
   addNodeView() {
@@ -111,6 +118,7 @@ export function Editor({
   content,
   onChange,
   onImageDrop,
+  onImageDetached,
   savedState,
   dirty,
   onNavigate,
@@ -131,6 +139,15 @@ export function Editor({
   useEffect(() => {
     onImageDropRef.current = onImageDrop;
   });
+  const onImageDetachedRef = useRef(onImageDetached);
+  useEffect(() => {
+    onImageDetachedRef.current = onImageDetached;
+  });
+  const filePathRef = useRef(filePath);
+  useEffect(() => {
+    filePathRef.current = filePath;
+  });
+  const historyPath = useRef(filePath);
   const onNavigateRef = useRef(onNavigate);
   useEffect(() => {
     onNavigateRef.current = onNavigate;
@@ -206,16 +223,31 @@ export function Editor({
         const images = files.filter((f) => f.type.startsWith('image/'));
         if (images.length === 0) return false;
         event.preventDefault();
+        const dropPos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.to;
+        const notePath = filePathRef.current;
+        const editor = editorRef.current;
         for (const file of images) {
+          // Follow the drop point through edits made while the upload runs
+          let pos = dropPos;
+          const follow = ({ transaction }) => {
+            pos = transaction.mapping.map(pos);
+          };
+          editor?.on('transaction', follow);
           onImageDropRef
             .current?.(file)
             .then((result) => {
-              if (result?.urlPath && editorRef.current) {
-                const alt = file.name.replace(/\.[^.]+$/, '');
-                editorRef.current.chain().focus().setImage({ src: result.urlPath, alt }).run();
+              if (!result?.urlPath) return;
+              const image = { src: result.urlPath, alt: file.name.replace(/\.[^.]+$/, '') };
+              // Another note is open by now: the image belongs to the one it was dropped on
+              if (filePathRef.current !== notePath || !editorRef.current) {
+                onImageDetachedRef.current?.(notePath, image);
+                return;
               }
+              const at = Math.min(pos, editorRef.current.state.doc.content.size);
+              editorRef.current.chain().focus().insertContentAt(at, { type: 'image', attrs: image }).run();
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => editor?.off('transaction', follow));
         }
         return true;
       },
@@ -232,12 +264,19 @@ export function Editor({
   useEffect(() => {
     if (!editor || rawMode) return;
     const current = editor.storage.markdown.getMarkdown();
-    if (current !== content) editor.commands.setContent(content);
+    const loaded = current !== content;
+    // Loading a note is not an edit: no autosave, and undo must not reach back into the previous note
+    if (loaded) editor.commands.setContent(content, { emitUpdate: false });
+    if (loaded || historyPath.current !== filePath) {
+      historyPath.current = filePath;
+      resetHistory(editor);
+    }
   }, [content, filePath]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // In raw mode the textarea shows rawValue, so it has to follow a newly loaded note
   useEffect(() => {
-    if (rawMode) setRawValue(content);
-  }, [filePath]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (rawMode && content !== rawValue) setRawValue(content);
+  }, [content, filePath]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!editor || rawMode) return;
@@ -252,10 +291,14 @@ export function Editor({
       setRawMode(true);
     } else {
       editor?.commands.setContent(rawValue);
+      if (editor && historyPath.current !== filePath) {
+        historyPath.current = filePath;
+        resetHistory(editor);
+      }
       onChange(rawValue);
       setRawMode(false);
     }
-  }, [rawMode, editor, rawValue, onChange]);
+  }, [rawMode, editor, rawValue, onChange, filePath]);
 
   const handleRawChange = useCallback(
     (val) => {

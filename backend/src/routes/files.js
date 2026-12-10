@@ -13,6 +13,7 @@ import {
   readContent,
 } from '../services/fileSystem.js';
 import { removeIndex, upsertIndex } from '../services/search.js';
+import { rewriteFileLinks } from '../services/imageFiles.js';
 
 export default async function filesRoutes(fastify) {
   fastify.get('/api/files', async () => getTree());
@@ -39,6 +40,12 @@ export default async function filesRoutes(fastify) {
     const { newPath } = req.body;
     const oldMdPaths = await listMdFiles(relPath);
     await renameEntry(relPath, newPath);
+    // Images moved along with the folder; notes link them by absolute /files/ URL
+    for (const note of await rewriteFileLinks(relPath, newPath)) {
+      try {
+        upsertIndex(note.path, note.content);
+      } catch {}
+    }
     for (const oldMdPath of oldMdPaths) {
       try {
         removeIndex(oldMdPath);

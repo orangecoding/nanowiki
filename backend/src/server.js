@@ -3,13 +3,12 @@
  * Licensed under Apache-2.0 with Commons Clause and Attribution/Naming Clause
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import Fastify, { LogController } from 'fastify';
 
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import staticFiles from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -19,14 +18,35 @@ import imagesRoutes from './routes/images.js';
 import searchRoutes from './routes/search.js';
 import llmRoutes from './routes/llm.js';
 import { addClient, startWatcher } from './services/watcher.js';
+import { IMAGE_EXTENSIONS } from './services/imageFiles.js';
 import { config } from './config.js';
+import { fastifyLogStream, logLevel } from './logger.js';
 
 const frontendDist = resolve(dirname(fileURLToPath(import.meta.url)), '../../frontend/dist');
+
+// Dotfiles in the data dir are private (search index, .git, ...), images are not:
+// older versions saved uploads under their name as-is, so `.shot.png` may be linked from a note
+function isServableDataFile(pathName) {
+  const hidden = pathName.split('/').some((segment) => segment.startsWith('.'));
+  return !hidden || IMAGE_EXTENSIONS.has(extname(pathName).toLowerCase());
+}
+
+// Files a browser would run scripts from when opened directly
+const ACTIVE_TYPES = new Set(['.svg', '.html', '.htm', '.xhtml', '.xml']);
+
+function setDataFileHeaders(reply, filePath) {
+  reply.header('x-content-type-options', 'nosniff');
+  if (ACTIVE_TYPES.has(extname(filePath).toLowerCase())) {
+    reply.header(
+      'content-security-policy',
+      "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
+    );
+  }
+}
 
 export async function build(opts = {}) {
   const fastify = Fastify({ logger: false, ...opts });
 
-  await fastify.register(cors, { origin: true });
   await fastify.register(multipart);
   await fastify.register(websocket);
 
@@ -35,6 +55,9 @@ export async function build(opts = {}) {
       root: config.dataDir,
       prefix: '/files/',
       decorateReply: false,
+      dotfiles: 'allow',
+      allowedPath: isServableDataFile,
+      setHeaders: setDataFileHeaders,
     });
   }
 
@@ -78,13 +101,37 @@ export async function build(opts = {}) {
   return fastify;
 }
 
-const isMain =
-  process.argv[1] === new URL(import.meta.url).pathname || process.argv[1]?.includes('ProcessContainerFork');
+// Per-request lines (incoming, completed, 4xx, unknown routes) are noise for a wiki; server errors are not
+class ErrorsOnlyRequestLog extends LogController {
+  incomingRequest() {}
+
+  requestCompleted(error, request, reply, metadata) {
+    if (error) super.requestCompleted(error, request, reply, metadata);
+  }
+
+  defaultErrorLog(error, request, reply, metadata) {
+    if (reply.statusCode >= 500) super.defaultErrorLog(error, request, reply, metadata);
+  }
+
+  routeNotFound() {}
+}
+
+// Compare real paths: the URL pathname is percent-encoded (spaces, umlauts) and argv[1] may be a symlink
+function isEntryScript(scriptPath) {
+  if (!scriptPath) return false;
+  try {
+    return realpathSync(scriptPath) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+const isMain = isEntryScript(process.argv[1]) || process.argv[1]?.includes('ProcessContainerFork');
 
 if (isMain) {
   const { default: dotenv } = await import('dotenv');
   // Resolve .env from project root regardless of cwd
-  dotenv.config({ path: new URL('../../.env', import.meta.url).pathname });
+  dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
 
   const { initConfig } = await import('./config.js');
   initConfig();
@@ -93,14 +140,8 @@ if (isMain) {
   const { stopWatcher } = await import('./services/watcher.js');
 
   const app = await build({
-    logController: new LogController({ disableRequestLogging: true }),
-    logger: {
-      level: 'info',
-      transport: {
-        target: 'pino-pretty',
-        options: { colorize: true, translateTime: 'SYS:HH:MM:ss' },
-      },
-    },
+    logController: new ErrorsOnlyRequestLog(),
+    logger: { level: logLevel(), stream: fastifyLogStream },
   });
 
   initSearch();
