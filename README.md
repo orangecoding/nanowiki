@@ -149,6 +149,10 @@ Deleting `.nanowiki.db` is safe: the search index is rebuilt on the next start. 
 
 Open **Settings** at the bottom of the sidebar and turn on **Login**. NanoWiki signs you in with a passkey (Touch ID, Windows Hello, your phone or a security key). There are no passwords and no user names. When you turn Login on the first time, NanoWiki asks for a name and creates your first passkey right there, so you can't lock yourself out. Add more passkeys for your other devices in the same place.
 
+<p align="center">
+  <img src="docs/login.png" alt="Sign-in screen with the Sign in with passkey button" width="480">
+</p>
+
 Passkeys only work over HTTPS or on `localhost`. They don't work on a plain IP address such as `192.168.1.10`, so give NanoWiki a domain name and a certificate if you open it from other devices.
 
 A passkey belongs to the address it was created on. One made on `http://localhost:3001` won't sign you in on `https://wiki.example.com`. Add a passkey on each address you use.
@@ -169,6 +173,10 @@ With Login on it's fine to put NanoWiki on the internet behind an HTTPS reverse 
 ## MCP server
 
 NanoWiki can act as an [MCP](https://modelcontextprotocol.io) server, so an agent such as Claude Code can look things up in your wiki or write pages for you. Turn on **MCP server** in **Settings**. The page shows the endpoint (`https://<your-host>/mcp`) and a token. Click **Show** or **Copy** to get it, **Rotate** to make a new one (connected clients stop working until they get it).
+
+<p align="center">
+  <img src="docs/settings.png" alt="Settings page with Login and MCP server turned on, showing passkeys, endpoint, token and the Claude Code command" width="760">
+</p>
 
 To add NanoWiki to Claude Code, copy the ready command from the **Claude Code** row in Settings, or write it yourself:
 
