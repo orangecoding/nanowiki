@@ -39,11 +39,11 @@ export async function getTree() {
   return buildTree(config.dataDir, config.dataDir);
 }
 
-export async function createFile(relPath) {
+export async function createFile(relPath, content = '') {
   const withExt = relPath.endsWith('.md') ? relPath : relPath + '.md';
   const abs = safePath(withExt);
   await fs.mkdir(dirname(abs), { recursive: true });
-  await fs.writeFile(abs, '', { flag: 'wx' });
+  await fs.writeFile(abs, content, { flag: 'wx' });
 }
 
 export async function createFolder(relPath) {

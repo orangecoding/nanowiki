@@ -17,6 +17,10 @@ import contentRoutes from './routes/content.js';
 import imagesRoutes from './routes/images.js';
 import searchRoutes from './routes/search.js';
 import llmRoutes from './routes/llm.js';
+import authRoutes from './routes/auth.js';
+import mcpRoutes from './routes/mcp.js';
+import settingsRoutes from './routes/settings.js';
+import { authGuard, trackSocket } from './services/sessions.js';
 import { addClient, startWatcher } from './services/watcher.js';
 import { IMAGE_EXTENSIONS } from './services/imageFiles.js';
 import { config } from './config.js';
@@ -45,10 +49,15 @@ function setDataFileHeaders(reply, filePath) {
 }
 
 export async function build(opts = {}) {
-  const fastify = Fastify({ logger: false, ...opts });
+  const fastify = Fastify({ logger: false, trustProxy: config.trustProxy, ...opts });
 
   await fastify.register(multipart);
   await fastify.register(websocket);
+
+  // After the websocket plugin, whose onRequest hook marks upgrade requests so a refused upgrade
+  // gets its socket closed, and before every route plugin, so /files/ and /ws are guarded too
+  fastify.decorateRequest('session', null);
+  fastify.addHook('onRequest', authGuard);
 
   if (config.dataDir) {
     await fastify.register(staticFiles, {
@@ -93,9 +102,13 @@ export async function build(opts = {}) {
   await fastify.register(imagesRoutes);
   await fastify.register(searchRoutes);
   await fastify.register(llmRoutes);
+  await fastify.register(authRoutes);
+  await fastify.register(mcpRoutes);
+  await fastify.register(settingsRoutes);
 
-  fastify.get('/ws', { websocket: true }, (socket) => {
+  fastify.get('/ws', { websocket: true }, (socket, req) => {
     addClient(socket);
+    trackSocket(req.session?.tokenHash ?? null, socket);
   });
 
   return fastify;
@@ -136,7 +149,8 @@ if (isMain) {
   const { initConfig } = await import('./config.js');
   initConfig();
 
-  const { initSearch, closeSearch } = await import('./services/search.js');
+  const { initSearch } = await import('./services/search.js');
+  const { closeDb } = await import('./services/db.js');
   const { stopWatcher } = await import('./services/watcher.js');
 
   const app = await build({
@@ -151,7 +165,7 @@ if (isMain) {
   async function shutdown() {
     await app.close();
     await stopWatcher();
-    closeSearch();
+    closeDb();
     process.exit(0);
   }
 

@@ -14,6 +14,7 @@ import { Icon, BrandMark } from './components/Icon.jsx';
 import { CommandPalette } from './components/CommandPalette.jsx';
 import { EmptyState } from './components/EmptyState.jsx';
 import { AppearanceSettings } from './components/AppearanceSettings.jsx';
+import { SettingsPage } from './components/SettingsPage.jsx';
 import { SavePill } from './components/SavePill.jsx';
 import { useFileTree } from './hooks/useFileTree.js';
 import { useOpenFolders } from './hooks/useOpenFolders.js';
@@ -49,6 +50,8 @@ function Brand({ small }) {
 
 export default function App() {
   const [activePath, setActivePath] = useState(null);
+  // The main area shows the open page (or the empty state) or the Settings page
+  const [view, setView] = useState('page');
   const canvasRef = useRef(null);
   const [toast, setToast] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -126,6 +129,7 @@ export default function App() {
       const segments = path.split('/');
       for (let i = 1; i < segments.length; i++) openFolder(segments.slice(0, i).join('/'));
       setActivePath(path);
+      setView('page');
       setPaletteOpen(false);
       setDrawerOpen(false);
       setSheet(null);
@@ -262,6 +266,12 @@ export default function App() {
     };
   }, []);
 
+  const openSettings = useCallback(() => {
+    setView('settings');
+    setDrawerOpen(false);
+    setSettingsOpen(false);
+  }, []);
+
   const handleAction = useCallback(
     (id) => {
       setPaletteOpen(false);
@@ -272,9 +282,9 @@ export default function App() {
         // The appearance popover is anchored in the sidebar footer.
         setSidebarCollapsed(false);
         setSettingsOpen(true);
-      }
+      } else if (id === 'open-settings') openSettings();
     },
-    [handleCreate],
+    [handleCreate, openSettings],
   );
 
   const flatFiles = flattenTree(tree);
@@ -348,6 +358,14 @@ export default function App() {
       </div>
 
       <div className="sb-foot">
+        <button
+          className={`sb-item${view === 'settings' ? ' sb-item--on' : ''}`}
+          aria-current={view === 'settings' ? 'page' : undefined}
+          onClick={openSettings}
+        >
+          <Icon name="settings" size={16} />
+          <span className="sb-item__label">Settings</span>
+        </button>
         {!inDrawer && (
           <div className="sb-foot__anchor">
             <button
@@ -407,7 +425,23 @@ export default function App() {
         )}
 
         <main className="main">
-          {!activePath ? (
+          {view === 'settings' ? (
+            <>
+              {showSidebarButton && (
+                <div className="pagebar">
+                  <button
+                    className="iconbtn"
+                    aria-label="Show sidebar"
+                    title="Show sidebar"
+                    onClick={showSidebarButton}
+                  >
+                    <Icon name="panelLeft" size={16} />
+                  </button>
+                </div>
+              )}
+              <SettingsPage showConfirm={showConfirm} showPrompt={showPrompt} onError={showToast} />
+            </>
+          ) : !activePath ? (
             <>
               {showSidebarButton && (
                 <div className="pagebar">
@@ -557,6 +591,8 @@ export default function App() {
         <Dialog
           type={dialog.type}
           message={dialog.message}
+          defaultValue={dialog.defaultValue}
+          confirmLabel={dialog.confirmLabel}
           onConfirm={handleConfirm}
           onCancel={handleCancel}
           onSubmit={handleSubmit}

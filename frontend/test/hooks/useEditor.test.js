@@ -114,3 +114,28 @@ it('ignores a load that finishes after another note was opened', async () => {
   await act(async () => finishA('# A'));
   expect(result.current.content).toBe('# B');
 });
+
+it('re-saves a dirty page after signing in', async () => {
+  vi.useFakeTimers();
+  const saveContent = vi
+    .fn()
+    .mockRejectedValueOnce(Object.assign(new Error('Login required'), { status: 401 }))
+    .mockResolvedValue({});
+  vi.doMock('../../src/api.js', () => ({ getContent: vi.fn().mockResolvedValue('# Hello'), saveContent }));
+  const { useEditor } = await import('../../src/hooks/useEditor.js');
+  const { result } = renderHook(() => useEditor('readme.md', { onError: () => {} }));
+  await act(async () => {});
+  act(() => result.current.setContent('# Changed'));
+  await act(async () => {
+    vi.advanceTimersByTime(500);
+  });
+  expect(saveContent).toHaveBeenCalledTimes(1);
+  expect(result.current.dirty).toBe(true);
+  await act(async () => {
+    window.dispatchEvent(new Event('nanowiki:signed-in'));
+    vi.advanceTimersByTime(500);
+  });
+  expect(saveContent).toHaveBeenCalledTimes(2);
+  expect(saveContent).toHaveBeenLastCalledWith('readme.md', '# Changed');
+  vi.useRealTimers();
+});

@@ -5,8 +5,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 
-export function Dialog({ type, message, onConfirm, onCancel, onSubmit }) {
-  const [value, setValue] = useState('');
+export function Dialog({ type, message, defaultValue = '', confirmLabel = 'Delete', onConfirm, onCancel, onSubmit }) {
+  const [value, setValue] = useState(defaultValue);
   const inputRef = useRef(null);
   const confirmRef = useRef(null);
 
@@ -119,7 +119,7 @@ export function Dialog({ type, message, onConfirm, onCancel, onSubmit }) {
                 transition: 'background 0.1s',
               }}
             >
-              Delete
+              {confirmLabel}
             </button>
           ) : (
             <button

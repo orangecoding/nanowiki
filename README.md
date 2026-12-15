@@ -6,7 +6,7 @@
 
 <p align="center">
   A small self-hosted wiki for a folder of Markdown files.<br>
-  No login, no cloud, no database to look after.
+  No accounts, no cloud, no database to look after.
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ docker run -d --name nanowiki -p 3000:3000 -v /path/to/your/wiki:/data ghcr.io/o
 Open [http://localhost:3000](http://localhost:3000) and start writing.
 
 > [!WARNING]
-> NanoWiki has no login. Anyone who can reach the port can read and edit every page. Keep it on your own machine or network, or put it behind a reverse proxy that handles authentication.
+> Login is off until you turn it on. Until then anyone who can reach the port can read and edit every page. Keep NanoWiki on your own machine or network, or turn on [Login](#login) first.
 
 ## Features
 
@@ -66,6 +66,8 @@ Open [http://localhost:3000](http://localhost:3000) and start writing.
 
 - Optional [AI rewrite](#ai-rewrite-optional) for a selection or a whole page, using OpenAI, Anthropic or a local Ollama model.
 - Appearance settings for accent color, reading width and density.
+- Optional [Login](#login) with passkeys.
+- Optional [MCP server](#mcp-server) so AI agents like Claude Code can read your pages and, if you allow it, write them.
 
 <p align="center">
   <img src="docs/search.png" alt="Command palette with full-text search results" width="760">
@@ -123,11 +125,12 @@ yarn start
 
 Everything is configured with environment variables. Outside Docker they're read from `.env` in the project root.
 
-| Variable            | Default                       | Description                                  |
-| ------------------- | ----------------------------- | -------------------------------------------- |
-| `NANOWIKI_DATA_DIR` | `/data` in Docker, else none  | Folder with your Markdown files. Must exist. |
-| `PORT`              | `3000` in Docker, else `3001` | HTTP port.                                   |
-| `LOG_LEVEL`         | `info`                        | `debug`, `info`, `warn` or `error`.          |
+| Variable            | Default                       | Description                                         |
+| ------------------- | ----------------------------- | --------------------------------------------------- |
+| `NANOWIKI_DATA_DIR` | `/data` in Docker, else none  | Folder with your Markdown files. Must exist.        |
+| `PORT`              | `3000` in Docker, else `3001` | HTTP port.                                          |
+| `LOG_LEVEL`         | `info`                        | `debug`, `info`, `warn` or `error`.                 |
+| `TRUST_PROXY`       | off                           | Address of your reverse proxy, see [Login](#login). |
 
 The LLM variables are listed under [AI rewrite](#ai-rewrite-optional).
 
@@ -135,8 +138,56 @@ The LLM variables are listed under [AI rewrite](#ai-rewrite-optional).
 
 Your folder is the source of truth. NanoWiki adds two things to it:
 
-- `.nanowiki.db`, the search index. It's rebuilt on every start, so it's safe to delete. Add it to `.gitignore` if the folder is a git repo.
+- `.nanowiki.db`, a SQLite file with the search index, your settings, the passkeys and the MCP token. Add it to `.gitignore` if the folder is a git repo.
 - Images you drop into a page, stored next to that page's `.md` file.
+
+Keep `.nanowiki.db` out of Syncthing, Dropbox or iCloud. Two NanoWiki instances sharing one live SQLite file would share their settings at best and corrupt the file at worst. Sync the Markdown, not the database.
+
+Deleting `.nanowiki.db` is safe: the search index is rebuilt on the next start. It also turns Login and MCP off and drops all passkeys and the MCP token, which is the way back in if you lost every passkey. Stop NanoWiki first, delete the file, then start it again. A running NanoWiki keeps using the file it has open.
+
+## Login
+
+Open **Settings** at the bottom of the sidebar and turn on **Login**. NanoWiki signs you in with a passkey (Touch ID, Windows Hello, your phone or a security key). There are no passwords and no user names. When you turn Login on the first time, NanoWiki asks for a name and creates your first passkey right there, so you can't lock yourself out. Add more passkeys for your other devices in the same place.
+
+Passkeys only work over HTTPS or on `localhost`. They don't work on a plain IP address such as `192.168.1.10`, so give NanoWiki a domain name and a certificate if you open it from other devices.
+
+A passkey belongs to the address it was created on. One made on `http://localhost:3001` won't sign you in on `https://wiki.example.com`. Add a passkey on each address you use.
+
+With Login on it's fine to put NanoWiki on the internet behind an HTTPS reverse proxy (Caddy, Traefik, nginx):
+
+- The proxy has to pass the `Host` header through. Caddy and Traefik do that by default, nginx needs `proxy_set_header Host $host;`.
+- Set `TRUST_PROXY` to the address of your proxy so NanoWiki sees the real client address. Sign-in attempts are rate limited per client: after 5 failed sign-ins a client is locked out for 15 minutes. Without `TRUST_PROXY` every request looks like it comes from the proxy, and one attacker could lock you out.
+
+| Proxy runs                               | Set                                          |
+| ---------------------------------------- | -------------------------------------------- |
+| on the same machine                      | `TRUST_PROXY=loopback`                       |
+| in another container of a Docker network | `TRUST_PROXY=uniquelocal`, or the proxy's IP |
+| somewhere else                           | its IP or CIDR, several separated by commas  |
+
+`TRUST_PROXY=true` and a hop count such as `TRUST_PROXY=1` work too, but only if NanoWiki's port can't be reached except through the proxy and the proxy replaces `X-Forwarded-For` instead of adding to it. nginx's usual `$proxy_add_x_forwarded_for` adds to it, so a client could pick the address it gets counted under. Prefer the address.
+
+## MCP server
+
+NanoWiki can act as an [MCP](https://modelcontextprotocol.io) server, so an agent such as Claude Code can look things up in your wiki or write pages for you. Turn on **MCP server** in **Settings**. The page shows the endpoint (`https://<your-host>/mcp`) and a token. Click **Show** or **Copy** to get it, **Rotate** to make a new one (connected clients stop working until they get it).
+
+To add NanoWiki to Claude Code, copy the ready command from the **Claude Code** row in Settings, or write it yourself:
+
+```bash
+claude mcp add --transport http nanowiki https://wiki.example.com/mcp --header "Authorization: Bearer <token>"
+```
+
+| Tool           | Access | Default | What it does                                           |
+| -------------- | ------ | ------- | ------------------------------------------------------ |
+| `list_pages`   | read   | on      | Lists folders and pages, optionally inside one folder. |
+| `read_page`    | read   | on      | Returns the Markdown of one page.                      |
+| `search_pages` | read   | on      | Full-text search, up to 20 matches.                    |
+| `create_page`  | write  | off     | Creates a new page. Missing folders are created.       |
+| `update_page`  | write  | off     | Replaces the whole content of an existing page.        |
+
+Each tool can be switched on or off in Settings. Hidden files and folders, symlinks and paths outside the wiki are refused.
+
+> [!WARNING]
+> With MCP on and Login off, anyone who can reach NanoWiki can open Settings, copy the token and use the tools, write tools included. Only run it like that on your own machine. Settings shows a warning while this is the case.
 
 ## AI rewrite (optional)
 

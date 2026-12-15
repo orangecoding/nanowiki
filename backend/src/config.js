@@ -11,7 +11,23 @@ import { logger } from './logger.js';
 export const config = {
   dataDir: '',
   port: 3001,
+  trustProxy: false,
 };
+
+// TRUST_PROXY for Fastify's trustProxy: true, a hop count, or a comma list of addresses, CIDRs
+// or presets (loopback, uniquelocal). Behind a reverse proxy it lets rate limits see the real
+// client instead of the proxy.
+export function parseTrustProxy(raw) {
+  const value = raw?.trim().toLowerCase();
+  if (!value || value === 'false' || value === '0') return false;
+  if (value === 'true') return true;
+  if (/^\d+$/.test(value)) {
+    // Fastify reads a bare number as "trust nothing", so trust the given number of closest hops
+    const hops = parseInt(value, 10);
+    return (address, hop) => hop < hops;
+  }
+  return raw.trim();
+}
 
 export function initConfig() {
   const raw = process.env.NANOWIKI_DATA_DIR;
@@ -26,6 +42,7 @@ export function initConfig() {
   }
   config.dataDir = resolved;
   config.port = parseInt(process.env.PORT ?? '3001', 10);
+  config.trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 }
 
 export function getLlmProvider() {

@@ -3,6 +3,18 @@
  * Licensed under Apache-2.0 with Commons Clause and Attribution/Naming Clause
  */
 
+let onUnauthorized = null;
+
+/** Called when the server answers 401 because the session is gone; the app shows the login screen. */
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn;
+}
+
+// A 401 from the sign-in endpoints is a failed sign-in, which the login screen shows itself
+function reportUnauthorized(url, status) {
+  if (status === 401 && !url.startsWith('/api/auth/')) onUnauthorized?.();
+}
+
 async function request(url, opts = {}) {
   const hasBody = !!opts.body;
   const hasOpts = opts.method || hasBody || opts.headers;
@@ -15,6 +27,7 @@ async function request(url, opts = {}) {
     : undefined;
   const res = await (fetchOpts ? fetch(url, fetchOpts) : fetch(url));
   if (!res.ok) {
+    reportUnauthorized(url, res.status);
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw Object.assign(new Error(err.error ?? 'Request failed'), { status: res.status });
   }
@@ -44,6 +57,7 @@ export function uploadImage(mdPath, file) {
   fd.append('file', file);
   return fetch(`/api/images/${encodePath(mdPath)}`, { method: 'POST', body: fd }).then(async (r) => {
     if (!r.ok) {
+      reportUnauthorized('/api/images/', r.status);
       const err = await r.json().catch(() => ({}));
       throw new Error(err.error ?? `Upload failed: ${r.status}`);
     }
@@ -66,3 +80,27 @@ export const getLlmConfig = () => request('/api/llm/config');
 
 export const rewriteWithLlm = (markdown, tone, style) =>
   request('/api/llm/rewrite', { method: 'POST', body: { markdown, tone, style } });
+
+export const getAuthStatus = () => request('/api/auth/status');
+
+export const getSignInOptions = () => request('/api/auth/login/options', { method: 'POST' });
+
+export const signIn = (response) => request('/api/auth/login', { method: 'POST', body: { response } });
+
+export const signOut = () => request('/api/auth/logout', { method: 'POST' });
+
+export const getSettings = () => request('/api/settings');
+
+export const setLoginEnabled = (enabled) => request('/api/settings/login', { method: 'PUT', body: { enabled } });
+
+export const updateMcpSettings = (patch) => request('/api/settings/mcp', { method: 'PUT', body: patch });
+
+export const getMcpToken = () => request('/api/settings/mcp/token').then((r) => r.token);
+
+export const rotateMcpToken = () => request('/api/settings/mcp/token', { method: 'POST' }).then((r) => r.token);
+
+export const getPasskeyOptions = () => request('/api/passkeys/options', { method: 'POST' });
+
+export const addPasskey = (name, response) => request('/api/passkeys', { method: 'POST', body: { name, response } });
+
+export const deletePasskey = (id) => request(`/api/passkeys/${encodeURIComponent(id)}`, { method: 'DELETE' });

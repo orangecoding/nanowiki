@@ -4,11 +4,12 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from '../src/config.js';
-import { initSearch, closeSearch, search } from '../src/services/search.js';
+import { initSearch, search } from '../src/services/search.js';
+import { closeDb } from '../src/services/db.js';
 import { addClient, markSaved, startWatcher, stopWatcher } from '../src/services/watcher.js';
 
 let tmpDir;
@@ -36,11 +37,24 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await stopWatcher();
-  closeSearch();
+  closeDb();
   rmSync(tmpDir, { recursive: true, force: true });
 });
 
 describe('watcher', () => {
+  it('leaves a symlinked page out of the index, like the startup scan does', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'nanowiki-outside-'));
+    writeFileSync(join(outside, 'secret.md'), 'zanzibarsecret outside the wiki');
+    symlinkSync(join(outside, 'secret.md'), join(tmpDir, 'link.md'));
+    writeFileSync(join(tmpDir, 'real.md'), 'realpagemarker');
+    await waitFor(() => search('realpagemarker').length === 1);
+    writeFileSync(join(outside, 'secret.md'), 'zanzibarsecret changed');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(search('zanzibarsecret')).toEqual([]);
+    expect(paths('file:added')).not.toContain('link.md');
+    rmSync(outside, { recursive: true, force: true });
+  });
+
   it('broadcasts and indexes new markdown files with data dir relative paths', async () => {
     mkdirSync(join(tmpDir, 'sub'));
     writeFileSync(join(tmpDir, 'sub', 'note.md'), 'zebrafinch');

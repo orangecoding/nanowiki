@@ -57,4 +57,32 @@ describe('api', () => {
     const { uploadImage } = await import('../src/api.js?' + Date.now() + 3);
     await expect(uploadImage('a.md', new Blob(['x']))).rejects.toThrow('Image is larger than 10 MB');
   });
+
+  it('reports a 401 from the API to the unauthorized handler', async () => {
+    global.fetch.mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({ error: 'Login required' }),
+    });
+    const api = await import('../src/api.js?' + Date.now() + 'u1');
+    const handler = vi.fn();
+    api.setUnauthorizedHandler(handler);
+    await expect(api.getFiles()).rejects.toMatchObject({ status: 401 });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a failed sign-in to the login screen', async () => {
+    global.fetch.mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({ error: 'bad' }),
+    });
+    const api = await import('../src/api.js?' + Date.now() + 'u2');
+    const handler = vi.fn();
+    api.setUnauthorizedHandler(handler);
+    await expect(api.signIn({})).rejects.toThrow('bad');
+    expect(handler).not.toHaveBeenCalled();
+  });
 });

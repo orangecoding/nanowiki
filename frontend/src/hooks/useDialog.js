@@ -8,15 +8,15 @@ import { useState, useCallback } from 'react';
 export function useDialog() {
   const [dialog, setDialog] = useState(null);
 
-  const showConfirm = useCallback((message) => {
+  const showConfirm = useCallback((message, confirmLabel) => {
     return new Promise((resolve) => {
-      setDialog({ type: 'confirm', message, resolve });
+      setDialog({ type: 'confirm', message, confirmLabel, resolve });
     });
   }, []);
 
-  const showPrompt = useCallback((message) => {
+  const showPrompt = useCallback((message, defaultValue) => {
     return new Promise((resolve) => {
-      setDialog({ type: 'prompt', message, resolve });
+      setDialog({ type: 'prompt', message, defaultValue, resolve });
     });
   }, []);
 

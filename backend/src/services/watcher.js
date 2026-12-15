@@ -5,7 +5,7 @@
 
 import { watch } from 'chokidar';
 import { relative } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { config } from '../config.js';
 import { logger } from '../logger.js';
 import { upsertIndex, removeIndex } from './search.js';
@@ -58,22 +58,30 @@ export function startWatcher() {
   // Without a listener an 'error' event (EACCES, EMFILE, ...) would crash the process
   watcher.on('error', (err) => logger.error(`File watcher: ${err.message}`));
 
+  // A symlinked page may point outside the wiki: the startup scan skips those, and so does this.
+  // Resolves to false for a symlink or a file that is already gone.
+  const indexPage = (abs, relPath) =>
+    lstat(abs)
+      .then(async (stats) => {
+        if (!stats.isFile()) return false;
+        upsertIndex(relPath, await readFile(abs, 'utf8'));
+        return true;
+      })
+      .catch(() => false);
+
   watcher.on('add', (abs) => {
     if (!abs.endsWith('.md')) return;
     const relPath = relative(config.dataDir, abs);
-    readFile(abs, 'utf8')
-      .then((content) => upsertIndex(relPath, content))
-      .catch(() => {});
-    broadcast({ type: 'file:added', path: relPath });
+    indexPage(abs, relPath).then((isPage) => {
+      if (isPage) broadcast({ type: 'file:added', path: relPath });
+    });
   });
   watcher.on('change', (abs) => {
     if (!abs.endsWith('.md')) return;
     const relPath = relative(config.dataDir, abs);
-    readFile(abs, 'utf8')
-      .then((content) => upsertIndex(relPath, content))
-      .catch(() => {});
-    if (recentlySaved.has(relPath)) return;
-    broadcast({ type: 'file:changed', path: relPath });
+    indexPage(abs, relPath).then((isPage) => {
+      if (isPage && !recentlySaved.has(relPath)) broadcast({ type: 'file:changed', path: relPath });
+    });
   });
   watcher.on('unlink', (abs) => {
     if (!abs.endsWith('.md')) return;

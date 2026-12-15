@@ -12,6 +12,7 @@ const ACTIONS = [
   { id: 'new-file', title: 'New page', icon: 'newFile', kw: 'create add' },
   { id: 'new-folder', title: 'New folder', icon: 'newFolder', kw: 'create add directory' },
   { id: 'settings', title: 'Open appearance settings', icon: 'settings', kw: 'theme accent density' },
+  { id: 'open-settings', title: 'Settings', icon: 'settings', kw: 'login passkey mcp token' },
 ];
 
 function highlight(text, query) {

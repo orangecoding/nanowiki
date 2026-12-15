@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from '../src/config.js';
 import { build } from '../src/server.js';
-import { initSearch, closeSearch, search } from '../src/services/search.js';
+import { initSearch, search } from '../src/services/search.js';
+import { closeDb } from '../src/services/db.js';
 
 let tmpDir, app;
 
@@ -23,7 +24,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await app.close();
-  closeSearch();
+  closeDb();
   rmSync(tmpDir, { recursive: true, force: true });
 });
 

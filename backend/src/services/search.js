@@ -3,16 +3,15 @@
  * Licensed under Apache-2.0 with Commons Clause and Attribution/Naming Clause
  */
 
-import Database from 'better-sqlite3';
 import { join } from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
 import { config } from '../config.js';
+import { getDb, initDb } from './db.js';
 
-let db = null;
-
+// The index is rebuilt on every start; settings, passkeys and sessions in the same file are kept
 export function initSearch() {
-  db = new Database(join(config.dataDir, '.nanowiki.db'));
-  db.exec(`
+  initDb();
+  getDb().exec(`
     CREATE VIRTUAL TABLE IF NOT EXISTS files_fts
     USING fts5(path UNINDEXED, content, tokenize='unicode61')
   `);
@@ -20,7 +19,7 @@ export function initSearch() {
 }
 
 function rebuildIndex() {
-  db.prepare('DELETE FROM files_fts').run();
+  getDb().prepare('DELETE FROM files_fts').run();
   indexDir(config.dataDir, config.dataDir);
 }
 
@@ -36,22 +35,24 @@ function indexDir(dir, base) {
       const content = readFileSync(full, 'utf8');
       // Prepend the filename (without extension) so searches match file names too
       const stem = entry.name.replace(/\.md$/, '');
-      db.prepare('INSERT INTO files_fts(path, content) VALUES (?, ?)').run(rel, `${stem}\n${content}`);
+      getDb().prepare('INSERT INTO files_fts(path, content) VALUES (?, ?)').run(rel, `${stem}\n${content}`);
     }
   }
 }
 
 export function upsertIndex(path, content) {
+  const db = getDb();
   const stem = path.split('/').pop().replace(/\.md$/, '');
   db.prepare('DELETE FROM files_fts WHERE path = ?').run(path);
   db.prepare('INSERT INTO files_fts(path, content) VALUES (?, ?)').run(path, `${stem}\n${content}`);
 }
 
 export function removeIndex(path) {
-  db.prepare('DELETE FROM files_fts WHERE path = ?').run(path);
+  getDb().prepare('DELETE FROM files_fts WHERE path = ?').run(path);
 }
 
 export function search(query) {
+  const db = getDb();
   if (!db || !query.trim()) return [];
   try {
     return db
@@ -68,12 +69,5 @@ export function search(query) {
       .all(query);
   } catch {
     return [];
-  }
-}
-
-export function closeSearch() {
-  if (db) {
-    db.close();
-    db = null;
   }
 }

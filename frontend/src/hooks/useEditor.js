@@ -139,6 +139,19 @@ export function useEditor(filePath, { onError, onImageDelete } = {}) {
     }, 500);
   }, []);
 
+  // A save refused while the session was gone (401) is tried again once the user signed back in
+  const latest = useRef({ content, dirty });
+  useEffect(() => {
+    latest.current = { content, dirty };
+  });
+  useEffect(() => {
+    const onSignedIn = () => {
+      if (latest.current.dirty) setContent(latest.current.content);
+    };
+    window.addEventListener('nanowiki:signed-in', onSignedIn);
+    return () => window.removeEventListener('nanowiki:signed-in', onSignedIn);
+  }, [setContent]);
+
   useEffect(() => {
     return () => {
       clearTimeout(saveTimer.current);
