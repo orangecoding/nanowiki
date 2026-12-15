@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 520" width="1280" height="520" role="img" aria-labelledby="t">
+  <title id="t">NanoWiki in the browser reads and saves the Markdown files in your folder. Your editor, git or Syncthing work on the same files, and their changes show up in NanoWiki right away.</title>
+  <defs>
+    <marker id="o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#ff6b35"/>
+    </marker>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#56687d"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="520" rx="20" fill="#f7f5f1"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <g font-size="18" font-weight="600" fill="#8a857c">
+      <text x="40" y="50">In the browser</text>
+      <text x="510" y="50">On disk</text>
+      <text x="910" y="50">Anywhere else</text>
+    </g>
+
+    <rect x="40" y="70" width="330" height="360" rx="14" fill="#fff" stroke="#e2ddd4" stroke-width="2"/>
+    <g fill="#e6e1d8">
+      <circle cx="66" cy="94" r="6"/>
+      <circle cx="86" cy="94" r="6"/>
+      <circle cx="106" cy="94" r="6"/>
+    </g>
+    <text x="132" y="101" font-size="20" font-weight="700"><tspan fill="#56687d">Nano</tspan><tspan fill="#ff6b35">Wiki</tspan></text>
+    <line x1="40" y1="118" x2="370" y2="118" stroke="#ebe6de" stroke-width="2"/>
+    <g fill="#ff6b35">
+      <rect x="64" y="153" width="12" height="12" rx="3"/>
+      <rect x="64" y="215" width="12" height="12" rx="3"/>
+      <rect x="64" y="277" width="12" height="12" rx="3"/>
+      <rect x="64" y="339" width="12" height="12" rx="3"/>
+    </g>
+    <g font-size="22" fill="#26231f">
+      <text x="92" y="167">Editor</text>
+      <text x="92" y="229">Full-text search</text>
+      <text x="92" y="291">File tree</text>
+      <text x="92" y="353">MCP for AI agents</text>
+    </g>
+    <g font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9a958c" text-anchor="end">
+      <text x="346" y="167">/</text>
+      <text x="346" y="229">⌘K</text>
+    </g>
+
+    <g font-size="17" fill="#6b665e" text-anchor="middle">
+      <text x="440" y="228">reads and</text>
+      <text x="440" y="249">saves .md</text>
+      <text x="840" y="228">changes</text>
+      <text x="840" y="249">show up live</text>
+    </g>
+    <line x1="386" y1="272" x2="494" y2="272" stroke="#ff6b35" stroke-width="3" marker-start="url(#o)" marker-end="url(#o)"/>
+    <line x1="786" y1="272" x2="894" y2="272" stroke="#56687d" stroke-width="3" marker-start="url(#s)" marker-end="url(#s)"/>
+
+    <rect x="510" y="56" width="110" height="30" rx="8" fill="#11243b"/>
+    <rect x="510" y="70" width="260" height="360" rx="14" fill="#11243b"/>
+    <g font-family="SFMono-Regular, Menlo, Consolas, monospace">
+      <text x="534" y="116" font-size="22" font-weight="700" fill="#fff">~/wiki</text>
+      <g font-size="19" fill="#c5cfda">
+        <text x="534" y="162">Homelab/</text>
+        <text x="552" y="202">├ Network.md</text>
+        <text x="552" y="242">├ Docker.md</text>
+        <text x="552" y="282">└ rack.png</text>
+        <text x="534" y="322">Recipes/</text>
+        <text x="552" y="362">└ Pasta.md</text>
+      </g>
+      <text x="534" y="402" font-size="19" fill="#ff9a73">.nanowiki.db</text>
+    </g>
+
+    <rect x="910" y="70" width="330" height="360" rx="14" fill="#fff" stroke="#e2ddd4" stroke-width="2"/>
+    <text x="934" y="101" font-size="20" font-weight="700" fill="#26231f">Your own tools</text>
+    <line x1="910" y1="118" x2="1240" y2="118" stroke="#ebe6de" stroke-width="2"/>
+    <g fill="#56687d">
+      <rect x="934" y="153" width="12" height="12" rx="3"/>
+      <rect x="934" y="215" width="12" height="12" rx="3"/>
+      <rect x="934" y="277" width="12" height="12" rx="3"/>
+      <rect x="934" y="339" width="12" height="12" rx="3"/>
+    </g>
+    <g font-size="22" fill="#26231f">
+      <text x="962" y="167">Your editor or IDE</text>
+      <text x="962" y="229">git</text>
+      <text x="962" y="291">Syncthing</text>
+      <text x="962" y="353">grep, scripts</text>
+    </g>
+
+    <text x="640" y="480" font-size="18" fill="#8a857c" text-anchor="middle">.nanowiki.db holds the search index and settings. Everything else is your Markdown.</text>
+  </g>
+</svg>

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-labelledby="t">
+  <title id="t">NanoWiki: a small self-hosted wiki for a folder of Markdown files</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#11243b"/>
+      <stop offset="1" stop-color="#091522"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="20" fill="url(#bg)"/>
+
+  <g transform="translate(190 200)">
+    <g fill="none" stroke="#56687d" stroke-width="7">
+      <ellipse rx="120" ry="42"/>
+      <ellipse rx="120" ry="42" transform="rotate(60)"/>
+      <ellipse rx="120" ry="42" transform="rotate(-60)"/>
+    </g>
+    <g fill="#8a9db2">
+      <circle cx="-120" cy="0" r="11"/>
+      <circle cx="60" cy="104" r="11"/>
+      <circle cx="60" cy="-104" r="11"/>
+    </g>
+    <circle r="17" fill="#ff6b35"/>
+  </g>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="360" y="192" font-size="104" font-weight="700" letter-spacing="-2"><tspan fill="#8296ac">Nano</tspan><tspan fill="#ff6b35">Wiki</tspan></text>
+    <text x="364" y="258" font-size="30" fill="#c5cfda">A small self-hosted wiki</text>
+    <text x="364" y="298" font-size="30" fill="#c5cfda">for a folder of Markdown files.</text>
+  </g>
+
+  <g transform="translate(1080 204)">
+    <rect x="-115" y="-140" width="230" height="280" rx="16" fill="#1b2e45" stroke="#2a425e" stroke-width="2" transform="rotate(-12)"/>
+    <rect x="-115" y="-140" width="230" height="280" rx="16" fill="#233a55" stroke="#35516f" stroke-width="2" transform="rotate(7)"/>
+    <g transform="rotate(-2)">
+      <rect x="-115" y="-140" width="230" height="280" rx="16" fill="#f7f4ef"/>
+      <text x="-91" y="-104" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#8a857c">Homelab/Network.md</text>
+      <text x="-91" y="-66" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1d1d1b">Home network</text>
+      <g fill="#ddd6cb">
+        <rect x="-91" y="-46" width="182" height="8" rx="4"/>
+        <rect x="-91" y="-30" width="150" height="8" rx="4"/>
+      </g>
+      <g fill="#fff" stroke="#cfc7ba" stroke-width="2">
+        <rect x="-91" y="-6" width="46" height="28" rx="5"/>
+        <rect x="-23" y="-6" width="46" height="28" rx="5"/>
+        <rect x="45" y="-6" width="46" height="28" rx="5" stroke="#ff6b35"/>
+      </g>
+      <g stroke="#b9b0a2" stroke-width="2">
+        <line x1="-45" y1="8" x2="-23" y2="8"/>
+        <line x1="23" y1="8" x2="45" y2="8"/>
+      </g>
+      <g fill="#ddd6cb">
+        <rect x="-91" y="44" width="182" height="8" rx="4"/>
+        <rect x="-91" y="60" width="170" height="8" rx="4"/>
+        <rect x="-91" y="76" width="120" height="8" rx="4"/>
+        <rect x="-91" y="100" width="70" height="8" rx="4"/>
+      </g>
+      <rect x="-16" y="95" width="3" height="18" rx="1" fill="#ff6b35"/>
+    </g>
+  </g>
+</svg>
